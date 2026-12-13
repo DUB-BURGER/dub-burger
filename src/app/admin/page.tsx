@@ -455,27 +455,49 @@ export default function AdminPage() {
 
   return (
     <>
-      <header className="site-header">
-        <div className="brand">DUB BURGER</div>
+      
+<header
+  className="site-header"
+  dir="rtl"
+  style={{ position: "relative" }}
+>
+  <button
+    type="button"
+    className="header-link"
+    aria-label="فتح القائمة"
+    aria-expanded={menuOpen}
+    onClick={() => setMenuOpen((open) => !open)}
+    style={{
+      fontSize: 25,
+      minWidth: 44,
+      padding: "4px 12px",
+      marginLeft: "auto",
+      zIndex: 1,
+    }}
+  >
+    ☰
+  </button>
 
-        <button
-          type="button"
-          className="header-link"
-          aria-label="فتح القائمة"
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((open) => !open)}
-          style={{ fontSize: 25, minWidth: 44, padding: "4px 12px" }}
-        >
-          ☰
-        </button>
+  <div
+    className="brand"
+    style={{
+      position: "absolute",
+      left: "50%",
+      transform: "translateX(-50%)",
+      whiteSpace: "nowrap",
+    }}
+  >
+    DUB BURGER
+  </div>
 
-        <div className="topline">
-          <span>{profileName}</span>
-          <button className="header-link" onClick={signOut}>
-            تسجيل الخروج
-          </button>
-        </div>
-      </header>
+  <div className="topline" style={{ marginRight: "auto" }}>
+    <span>{profileName}</span>
+    <button className="header-link" onClick={signOut}>
+      تسجيل الخروج
+    </button>
+  </div>
+</header>
+
 
       <main className="container">
         <div className="admin-shell">
