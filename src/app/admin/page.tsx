@@ -71,7 +71,7 @@ export default function AdminPage() {
   const [profileName, setProfileName] = useState("الإدارة");
 
   const [section, setSection] = useState<
-    "tables" | "categories" | "products"
+    "tables" | "add-table" | "categories" | "products"
   >("tables");
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -455,49 +455,47 @@ export default function AdminPage() {
 
   return (
     <>
-      
-<header
-  className="site-header"
-  dir="rtl"
-  style={{ position: "relative" }}
->
-  <button
-    type="button"
-    className="header-link"
-    aria-label="فتح القائمة"
-    aria-expanded={menuOpen}
-    onClick={() => setMenuOpen((open) => !open)}
-    style={{
-      fontSize: 25,
-      minWidth: 44,
-      padding: "4px 12px",
-      marginLeft: "auto",
-      zIndex: 1,
-    }}
-  >
-    ☰
-  </button>
+      <header
+        className="site-header"
+        dir="rtl"
+        style={{ position: "relative" }}
+      >
+        <button
+          type="button"
+          className="header-link"
+          aria-label="فتح القائمة"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((open) => !open)}
+          style={{
+            fontSize: 25,
+            minWidth: 44,
+            padding: "4px 12px",
+            marginLeft: "auto",
+            zIndex: 1,
+          }}
+        >
+          ☰
+        </button>
 
-  <div
-    className="brand"
-    style={{
-      position: "absolute",
-      left: "50%",
-      transform: "translateX(-50%)",
-      whiteSpace: "nowrap",
-    }}
-  >
-    DUB BURGER
-  </div>
+        <div
+          className="brand"
+          style={{
+            position: "absolute",
+            left: "50%",
+            transform: "translateX(-50%)",
+            whiteSpace: "nowrap",
+          }}
+        >
+          DUB BURGER
+        </div>
 
-  <div className="topline" style={{ marginRight: "auto" }}>
-    <span>{profileName}</span>
-    <button className="header-link" onClick={signOut}>
-      تسجيل الخروج
-    </button>
-  </div>
-</header>
-
+        <div className="topline" style={{ marginRight: "auto" }}>
+          <span>{profileName}</span>
+          <button className="header-link" onClick={signOut}>
+            تسجيل الخروج
+          </button>
+        </div>
+      </header>
 
       <main className="container">
         <div className="admin-shell">
@@ -549,11 +547,12 @@ export default function AdminPage() {
               <button
                 className="header-link"
                 onClick={() => {
-                  setSection("tables");
+                  setSection("add-table");
                   setMenuOpen(false);
+                  setQr(null);
                 }}
               >
-                إدارة الطاولات
+                ＋ إضافة طاولة
               </button>
 
               <button
@@ -588,25 +587,46 @@ export default function AdminPage() {
               <>
                 {section === "tables" && (
                   <>
-                    <div className="topline">
-                      <div>
-                        <h1 style={{ margin: "0 0 4px" }}>
-                          إدارة الطاولات
-                        </h1>
-                        <span className="muted">
-                          يمكنك إضافة عدد غير محدود عملياً من الطاولات.
-                        </span>
-                      </div>
+                    <h2 className="section-title">كل الطاولات</h2>
 
-                      <b>
-                        الطاولات النشطة:{" "}
-                        {tables.filter((t) => t.is_active).length}
-                      </b>
+                    <div className="table-grid">
+                      {tables.map((table) => (
+                        <article className="table-card" key={table.id}>
+                          <div className="topline">
+                            <b>طاولة {table.table_number}</b>
+                            <span className="muted">
+                              {table.is_active ? "نشطة" : "مخفية"}
+                            </span>
+                          </div>
+
+                          <p className="muted">
+                            {table.label || "بدون اسم"}
+                          </p>
+
+                          {table.is_active && (
+                            <button
+                              className="small-btn danger"
+                              disabled={busy}
+                              onClick={() => void deactivateTable(table)}
+                            >
+                              إخفاء الطاولة
+                            </button>
+                          )}
+                        </article>
+                      ))}
+
+                      {tables.length === 0 && (
+                        <p className="muted">لا توجد طاولات بعد.</p>
+                      )}
                     </div>
+                  </>
+                )}
+
+                {section === "add-table" && (
+                  <>
+                    <h1>إضافة طاولة جديدة</h1>
 
                     <div className="panel" style={{ margin: "18px 0" }}>
-                      <h2 style={{ marginTop: 0 }}>إضافة طاولة جديدة</h2>
-
                       <form onSubmit={addTable}>
                         <label className="label">
                           رقم الطاولة (اتركه فارغاً للترقيم التلقائي)
@@ -667,39 +687,6 @@ export default function AdminPage() {
                         </button>
                       </div>
                     )}
-
-                    <h2 className="section-title">كل الطاولات</h2>
-
-                    <div className="table-grid">
-                      {tables.map((table) => (
-                        <article className="table-card" key={table.id}>
-                          <div className="topline">
-                            <b>طاولة {table.table_number}</b>
-                            <span className="muted">
-                              {table.is_active ? "نشطة" : "مخفية"}
-                            </span>
-                          </div>
-
-                          <p className="muted">
-                            {table.label || "بدون اسم"}
-                          </p>
-
-                          {table.is_active && (
-                            <button
-                              className="small-btn danger"
-                              disabled={busy}
-                              onClick={() => void deactivateTable(table)}
-                            >
-                              إخفاء الطاولة
-                            </button>
-                          )}
-                        </article>
-                      ))}
-
-                      {tables.length === 0 && (
-                        <p className="muted">لا توجد طاولات بعد.</p>
-                      )}
-                    </div>
                   </>
                 )}
 
