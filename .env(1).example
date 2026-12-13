@@ -1,0 +1,12 @@
+# انسخ هذا الملف إلى .env.local على جهازك، ثم أدخل القيم الخاصة بمشروعك.
+# لا ترفع ملف .env.local إلى GitHub.
+
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
+
+# هذا المفتاح سري ويُستخدم على الخادم فقط. لا تضف NEXT_PUBLIC_ إلى اسمه.
+# لا تشاركه ولا ترفعه إلى GitHub.
+SUPABASE_SERVICE_ROLE_KEY=YOUR_SUPABASE_SERVICE_ROLE_KEY
+
+# رابط الموقع المنشور، مثال: https://your-domain.com
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
