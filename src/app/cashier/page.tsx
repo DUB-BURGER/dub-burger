@@ -46,12 +46,15 @@ type TableGroup = {
 
 export default function CashierPage() {
   const router = useRouter();
+
   const [orders, setOrders] = useState<Order[]>([]);
   const [selectedTable, setSelectedTable] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
-  const [profileRole, setProfileRole] = useState("");
+  const [showPayment, setShowPayment] = useState(false);
+  const [paying, setPaying] = useState(false);
 
   const money = (value: number) =>
     `${Number(value || 0).toLocaleString("ar-IQ")} د.ع`;
@@ -59,6 +62,7 @@ export default function CashierPage() {
   const loadOrders = useCallback(async () => {
     try {
       const supabase = createClient();
+
       const {
         data: { session },
         error: sessionError,
@@ -92,7 +96,6 @@ export default function CashierPage() {
       }
 
       setOrders(result.orders || []);
-      setProfileRole("موظف");
       setLastUpdate(new Date());
       setError("");
     } catch {
@@ -145,7 +148,9 @@ export default function CashierPage() {
     );
   }, [orders]);
 
-  const activeTable = tables.find((table) => table.id === selectedTable);
+  const activeTable = tables.find(
+    (table) => table.id === selectedTable
+  );
 
   const totalUnpaid = tables.reduce(
     (sum, table) => sum + table.total,
@@ -159,6 +164,62 @@ export default function CashierPage() {
     await supabase.auth.signOut();
     router.replace("/login");
     router.refresh();
+  }
+
+  async function confirmPayment() {
+    if (!activeTable || paying) return;
+
+    setPaying(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const supabase = createClient();
+
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
+
+      if (sessionError || !session) {
+        router.replace("/login");
+        return;
+      }
+
+      const response = await fetch("/api/cashier/pay", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
+          tableId: activeTable.id,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.ok) {
+        setError(result.error || "تعذر إتمام عملية الدفع.");
+        return;
+      }
+
+      const paidCount = result.payment?.orders_count ?? activeTable.orders.length;
+      const paidAmount = result.payment?.amount ?? activeTable.total;
+
+      setShowPayment(false);
+      setSelectedTable(null);
+
+      setSuccess(
+        `تم تسجيل الدفع بنجاح. عدد الطلبات: ${paidCount}، المبلغ: ${money(Number(paidAmount))}`
+      );
+
+      await loadOrders();
+    } catch {
+      setError("حدث خطأ أثناء الدفع. تحقق من الاتصال ثم حدّث الطلبات.");
+    } finally {
+      setPaying(false);
+    }
   }
 
   return (
@@ -192,6 +253,19 @@ export default function CashierPage() {
         </div>
 
         {error && <div className="notice error">{error}</div>}
+
+        {success && (
+          <div
+            className="notice"
+            style={{
+              background: "#e7f8e9",
+              color: "#176b2c",
+              marginBottom: 15,
+            }}
+          >
+            {success}
+          </div>
+        )}
 
         <div className="table-grid" style={{ marginBottom: 22 }}>
           <div className="panel">
@@ -240,7 +314,11 @@ export default function CashierPage() {
             {tables.map((table) => (
               <button
                 key={table.id}
-                onClick={() => setSelectedTable(table.id)}
+                onClick={() => {
+                  setSelectedTable(table.id);
+                  setShowPayment(false);
+                  setError("");
+                }}
                 style={{
                   textAlign: "right",
                   cursor: "pointer",
@@ -320,7 +398,11 @@ export default function CashierPage() {
 
               <button
                 className="small-btn danger"
-                onClick={() => setSelectedTable(null)}
+                onClick={() => {
+                  setSelectedTable(null);
+                  setShowPayment(false);
+                }}
+                disabled={paying}
               >
                 إغلاق التفاصيل
               </button>
@@ -404,9 +486,120 @@ export default function CashierPage() {
                   {money(activeTable.total)}
                 </strong>
               </div>
+
               <p className="muted" style={{ marginBottom: 0 }}>
                 هذا المجموع يشمل جميع الطلبات غير المدفوعة لهذه الطاولة.
               </p>
+            </div>
+
+            <button
+              className="btn btn-yellow"
+              style={{
+                width: "100%",
+                marginTop: 18,
+                padding: 15,
+                fontSize: 17,
+              }}
+              onClick={() => {
+                setError("");
+                setShowPayment(true);
+              }}
+              disabled={paying}
+            >
+              إتمام الدفع
+            </button>
+          </div>
+        )}
+
+        {showPayment && activeTable && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="payment-title"
+            style={{
+              position: "fixed",
+              inset: 0,
+              zIndex: 1000,
+              background: "rgba(0,0,0,0.65)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: 18,
+            }}
+          >
+            <div
+              className="panel"
+              style={{
+                width: "100%",
+                maxWidth: 430,
+                border: "3px solid var(--yellow)",
+                borderRadius: 18,
+                padding: 22,
+                textAlign: "center",
+              }}
+            >
+              <div style={{ fontSize: 42 }}>💵</div>
+
+              <h2 id="payment-title" style={{ marginTop: 8 }}>
+                تأكيد دفع الطاولة رقم {activeTable.number}
+              </h2>
+
+              <p className="muted">
+                استلم المبلغ من الزبون وتأكد منه قبل التأكيد.
+              </p>
+
+              <div
+                style={{
+                  background: "#fff5d8",
+                  padding: 16,
+                  borderRadius: 12,
+                  margin: "18px 0",
+                }}
+              >
+                <div className="muted">المبلغ المطلوب استلامه</div>
+                <strong
+                  className="price"
+                  style={{ fontSize: 25, display: "block", marginTop: 8 }}
+                >
+                  {money(activeTable.total)}
+                </strong>
+                <div className="muted" style={{ marginTop: 8 }}>
+                  {activeTable.orders.length} طلبات ضمن حساب واحد
+                </div>
+              </div>
+
+              <p style={{ fontWeight: 700, color: "var(--red)" }}>
+                لن يتم إغلاق الحساب إلا بعد ضغطك على زر تأكيد الدفع.
+              </p>
+
+              <button
+                className="btn btn-yellow"
+                style={{
+                  width: "100%",
+                  padding: 14,
+                  marginTop: 8,
+                  opacity: paying ? 0.6 : 1,
+                }}
+                onClick={() => void confirmPayment()}
+                disabled={paying}
+              >
+                {paying
+                  ? "جاري تسجيل الدفع..."
+                  : "تم استلام المبلغ – تأكيد الدفع"}
+              </button>
+
+              <button
+                className="small-btn danger"
+                style={{
+                  width: "100%",
+                  padding: 12,
+                  marginTop: 10,
+                }}
+                onClick={() => setShowPayment(false)}
+                disabled={paying}
+              >
+                رجوع – لم يتم الدفع
+              </button>
             </div>
           </div>
         )}
