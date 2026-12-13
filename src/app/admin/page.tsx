@@ -2,7 +2,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { createClient } from "@/lib/supabase/client";
@@ -74,6 +73,8 @@ export default function AdminPage() {
   const [section, setSection] = useState<
     "tables" | "categories" | "products"
   >("tables");
+
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const [newLabel, setNewLabel] = useState("");
   const [newNumber, setNewNumber] = useState("");
@@ -298,6 +299,7 @@ export default function AdminPage() {
     setCategoryImage(category.image_url || "");
     setEditingCategory(category.id);
     setSection("categories");
+    setMenuOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -351,6 +353,7 @@ export default function AdminPage() {
 
     setEditingProduct(product.id);
     setSection("products");
+    setMenuOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -454,6 +457,18 @@ export default function AdminPage() {
     <>
       <header className="site-header">
         <div className="brand">DUB BURGER</div>
+
+        <button
+          type="button"
+          className="header-link"
+          aria-label="فتح القائمة"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((open) => !open)}
+          style={{ fontSize: 25, minWidth: 44, padding: "4px 12px" }}
+        >
+          ☰
+        </button>
+
         <div className="topline">
           <span>{profileName}</span>
           <button className="header-link" onClick={signOut}>
@@ -464,32 +479,82 @@ export default function AdminPage() {
 
       <main className="container">
         <div className="admin-shell">
-          <aside className="sidebar">
-            <b>لوحة الإدارة</b>
+          {menuOpen && (
+            <div
+              onClick={() => setMenuOpen(false)}
+              style={{
+                position: "fixed",
+                inset: 0,
+                zIndex: 1000,
+                background: "rgba(0,0,0,.55)",
+              }}
+            />
+          )}
 
-            <button
-              className="header-link"
-              onClick={() => setSection("tables")}
+          {menuOpen && (
+            <aside
+              className="sidebar"
+              style={{
+                position: "fixed",
+                top: 0,
+                right: 0,
+                bottom: 0,
+                zIndex: 1001,
+                width: "min(82vw, 320px)",
+                padding: 24,
+                background: "#fff",
+                boxShadow: "-8px 0 30px rgba(0,0,0,.2)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 18,
+                overflowY: "auto",
+              }}
             >
-              إدارة الطاولات
-            </button>
+              <div className="topline">
+                <b>لوحة الإدارة</b>
 
-            <button
-              className="header-link"
-              onClick={() => setSection("categories")}
-            >
-              إدارة الأقسام
-            </button>
+                <button
+                  type="button"
+                  className="header-link"
+                  onClick={() => setMenuOpen(false)}
+                  aria-label="إغلاق القائمة"
+                  style={{ fontSize: 24 }}
+                >
+                  ×
+                </button>
+              </div>
 
-            <button
-              className="header-link"
-              onClick={() => setSection("products")}
-            >
-              إدارة الوجبات
-            </button>
+              <button
+                className="header-link"
+                onClick={() => {
+                  setSection("tables");
+                  setMenuOpen(false);
+                }}
+              >
+                إدارة الطاولات
+              </button>
 
-            <Link href="/">معاينة قائمة الزبون</Link>
-          </aside>
+              <button
+                className="header-link"
+                onClick={() => {
+                  setSection("categories");
+                  setMenuOpen(false);
+                }}
+              >
+                إدارة الأقسام
+              </button>
+
+              <button
+                className="header-link"
+                onClick={() => {
+                  setSection("products");
+                  setMenuOpen(false);
+                }}
+              >
+                إدارة الوجبات
+              </button>
+            </aside>
+          )}
 
           <section>
             {error && <div className="notice error">{error}</div>}
@@ -510,6 +575,7 @@ export default function AdminPage() {
                           يمكنك إضافة عدد غير محدود عملياً من الطاولات.
                         </span>
                       </div>
+
                       <b>
                         الطاولات النشطة:{" "}
                         {tables.filter((t) => t.is_active).length}
@@ -523,6 +589,7 @@ export default function AdminPage() {
                         <label className="label">
                           رقم الطاولة (اتركه فارغاً للترقيم التلقائي)
                         </label>
+
                         <input
                           className="field"
                           type="number"
@@ -533,6 +600,7 @@ export default function AdminPage() {
                         />
 
                         <label className="label">اسم اختياري</label>
+
                         <input
                           className="field"
                           value={newLabel}
@@ -557,15 +625,18 @@ export default function AdminPage() {
                         }}
                       >
                         <h3>رمز QR للطاولة {qr.number}</h3>
+
                         <QRCodeSVG
                           value={qr.url}
                           size={220}
                           level="H"
                           includeMargin
                         />
+
                         <p className="muted">
                           احتفظ بهذا الرمز واطبعه لوضعه على الطاولة.
                         </p>
+
                         <button
                           className="btn btn-yellow"
                           onClick={() => window.print()}
@@ -586,9 +657,11 @@ export default function AdminPage() {
                               {table.is_active ? "نشطة" : "مخفية"}
                             </span>
                           </div>
+
                           <p className="muted">
                             {table.label || "بدون اسم"}
                           </p>
+
                           {table.is_active && (
                             <button
                               className="small-btn danger"
@@ -611,6 +684,7 @@ export default function AdminPage() {
                 {section === "categories" && (
                   <>
                     <h1>إدارة أقسام الطعام</h1>
+
                     <p className="muted">
                       أضف أقسام القائمة مثل البرغر والبطاطا والمشروبات.
                     </p>
@@ -622,6 +696,7 @@ export default function AdminPage() {
 
                       <form onSubmit={saveCategory}>
                         <label className="label">اسم القسم</label>
+
                         <input
                           className="field"
                           value={categoryName}
@@ -634,6 +709,7 @@ export default function AdminPage() {
                         <label className="label">
                           رابط صورة القسم (اختياري)
                         </label>
+
                         <input
                           className="field"
                           type="url"
@@ -681,6 +757,7 @@ export default function AdminPage() {
                           )}
 
                           <h3>{category.name}</h3>
+
                           <p className="muted">
                             {category.is_active ? "نشط" : "مخفي"}
                           </p>
@@ -716,6 +793,7 @@ export default function AdminPage() {
                 {section === "products" && (
                   <>
                     <h1>إدارة الوجبات</h1>
+
                     <p className="muted">
                       أضف الوجبات وحدد أسعارها وصورها ومدة تحضيرها.
                     </p>
@@ -728,6 +806,7 @@ export default function AdminPage() {
                       {activeCategories.length === 0 ? (
                         <div className="notice">
                           يجب إضافة قسم نشط أولاً قبل إضافة الوجبات.
+
                           <button
                             className="btn"
                             style={{ display: "block", marginTop: 12 }}
@@ -739,6 +818,7 @@ export default function AdminPage() {
                       ) : (
                         <form onSubmit={saveProduct}>
                           <label className="label">القسم</label>
+
                           <select
                             className="field"
                             value={productForm.category_id}
@@ -748,6 +828,7 @@ export default function AdminPage() {
                             required
                           >
                             <option value="">اختر القسم</option>
+
                             {activeCategories.map((category) => (
                               <option key={category.id} value={category.id}>
                                 {category.name}
@@ -756,6 +837,7 @@ export default function AdminPage() {
                           </select>
 
                           <label className="label">اسم الوجبة</label>
+
                           <input
                             className="field"
                             value={productForm.name}
@@ -768,6 +850,7 @@ export default function AdminPage() {
                           />
 
                           <label className="label">وصف الوجبة</label>
+
                           <textarea
                             className="field"
                             rows={3}
@@ -779,6 +862,7 @@ export default function AdminPage() {
                           />
 
                           <label className="label">رابط صورة الوجبة</label>
+
                           <input
                             className="field"
                             type="url"
@@ -790,6 +874,7 @@ export default function AdminPage() {
                           />
 
                           <label className="label">الحجم (اختياري)</label>
+
                           <input
                             className="field"
                             value={productForm.size_label}
@@ -799,7 +884,10 @@ export default function AdminPage() {
                             placeholder="مثلاً: عادي أو كبير"
                           />
 
-                          <label className="label">السعر بالدينار العراقي</label>
+                          <label className="label">
+                            السعر بالدينار العراقي
+                          </label>
+
                           <input
                             className="field"
                             type="number"
@@ -816,6 +904,7 @@ export default function AdminPage() {
                           <label className="label">
                             مدة التحضير بالدقائق
                           </label>
+
                           <input
                             className="field"
                             type="number"
@@ -916,6 +1005,7 @@ export default function AdminPage() {
                             )}
 
                             <h3>{product.name}</h3>
+
                             <p className="muted">
                               {category?.name || "قسم غير معروف"}
                             </p>
