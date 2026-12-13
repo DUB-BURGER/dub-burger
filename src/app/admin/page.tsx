@@ -82,9 +82,11 @@ export default function AdminPage() {
 
   const [categoryName, setCategoryName] = useState("");
   const [categoryImage, setCategoryImage] = useState("");
+  const [categoryImageFile, setCategoryImageFile] = useState<File | null>(null);
   const [editingCategory, setEditingCategory] = useState<string | null>(null);
 
   const [productForm, setProductForm] = useState(emptyProduct);
+  const [productImageFile, setProductImageFile] = useState<File | null>(null);
   const [editingProduct, setEditingProduct] = useState<string | null>(null);
 
   function notifyError(text: string) {
@@ -251,6 +253,47 @@ export default function AdminPage() {
     setBusy(false);
   }
 
+  // رفع الصور مباشرة إلى Supabase Storage
+  async function uploadMenuImage(
+    file: File,
+    folder: "categories" | "products"
+  ) {
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    if (!allowedTypes.includes(file.type)) {
+      throw new Error("اختر صورة بصيغة JPG أو PNG أو WebP.");
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error("حجم الصورة يجب ألا يتجاوز 5 ميغابايت.");
+    }
+
+    const extension =
+      file.type === "image/png"
+        ? "png"
+        : file.type === "image/webp"
+          ? "webp"
+          : "jpg";
+
+    const path = `${folder}/${crypto.randomUUID()}.${extension}`;
+
+    const { error } = await supabase.storage
+      .from("menu-images")
+      .upload(path, file, {
+        cacheControl: "31536000",
+        contentType: file.type,
+        upsert: false,
+      });
+
+    if (error) throw error;
+
+    const { data } = supabase.storage
+      .from("menu-images")
+      .getPublicUrl(path);
+
+    return data.publicUrl;
+  }
+
   async function saveCategory(e: React.FormEvent) {
     e.preventDefault();
 
@@ -263,9 +306,26 @@ export default function AdminPage() {
 
     setBusy(true);
 
+    let imageUrl = categoryImage.trim() || null;
+
+    try {
+      if (categoryImageFile) {
+        imageUrl = await uploadMenuImage(
+          categoryImageFile,
+          "categories"
+        );
+      }
+    } catch (err) {
+      notifyError(
+        err instanceof Error ? err.message : "تعذر رفع صورة القسم."
+      );
+      setBusy(false);
+      return;
+    }
+
     const values = {
       name,
-      image_url: categoryImage.trim() || null,
+      image_url: imageUrl,
     };
 
     const result = editingCategory
@@ -287,6 +347,7 @@ export default function AdminPage() {
       );
       setCategoryName("");
       setCategoryImage("");
+      setCategoryImageFile(null);
       setEditingCategory(null);
       await load();
     }
@@ -297,6 +358,7 @@ export default function AdminPage() {
   function editCategory(category: Category) {
     setCategoryName(category.name);
     setCategoryImage(category.image_url || "");
+    setCategoryImageFile(null);
     setEditingCategory(category.id);
     setSection("categories");
     setMenuOpen(false);
@@ -351,6 +413,7 @@ export default function AdminPage() {
       is_published: product.is_published,
     });
 
+    setProductImageFile(null);
     setEditingProduct(product.id);
     setSection("products");
     setMenuOpen(false);
@@ -359,6 +422,7 @@ export default function AdminPage() {
 
   function resetProductForm() {
     setProductForm(emptyProduct);
+    setProductImageFile(null);
     setEditingProduct(null);
   }
 
@@ -390,11 +454,28 @@ export default function AdminPage() {
 
     setBusy(true);
 
+    let imageUrl = productForm.image_url.trim() || null;
+
+    try {
+      if (productImageFile) {
+        imageUrl = await uploadMenuImage(
+          productImageFile,
+          "products"
+        );
+      }
+    } catch (err) {
+      notifyError(
+        err instanceof Error ? err.message : "تعذر رفع صورة الوجبة."
+      );
+      setBusy(false);
+      return;
+    }
+
     const values = {
       category_id: productForm.category_id,
       name: productForm.name.trim(),
       description: productForm.description.trim() || null,
-      image_url: productForm.image_url.trim() || null,
+      image_url: imageUrl,
       size_label: productForm.size_label.trim() || null,
       price,
       prep_time_minutes: prepTime,
@@ -715,17 +796,33 @@ export default function AdminPage() {
                           required
                         />
 
+                        {categoryImage && !categoryImageFile && (
+                          <img
+                            src={categoryImage}
+                            alt="صورة القسم الحالية"
+                            className="product-image"
+                            style={{ maxWidth: 180, marginTop: 10 }}
+                          />
+                        )}
+
                         <label className="label">
-                          رابط صورة القسم (اختياري)
+                          تحميل صورة القسم من الجهاز (اختياري)
                         </label>
 
                         <input
                           className="field"
-                          type="url"
-                          value={categoryImage}
-                          onChange={(e) => setCategoryImage(e.target.value)}
-                          placeholder="https://example.com/image.jpg"
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={(e) =>
+                            setCategoryImageFile(e.target.files?.[0] || null)
+                          }
                         />
+
+                        {categoryImageFile && (
+                          <p className="muted">
+                            الصورة المختارة: {categoryImageFile.name}
+                          </p>
+                        )}
 
                         <button className="btn" disabled={busy}>
                           {busy
@@ -744,6 +841,7 @@ export default function AdminPage() {
                               setEditingCategory(null);
                               setCategoryName("");
                               setCategoryImage("");
+                              setCategoryImageFile(null);
                             }}
                           >
                             إلغاء التعديل
@@ -870,17 +968,33 @@ export default function AdminPage() {
                             placeholder="اكتب مكونات الوجبة..."
                           />
 
-                          <label className="label">رابط صورة الوجبة</label>
+                          {productForm.image_url && !productImageFile && (
+                            <img
+                              src={productForm.image_url}
+                              alt="صورة الوجبة الحالية"
+                              className="product-image"
+                              style={{ maxWidth: 180, marginTop: 10 }}
+                            />
+                          )}
+
+                          <label className="label">
+                            تحميل صورة الوجبة من الجهاز (اختياري)
+                          </label>
 
                           <input
                             className="field"
-                            type="url"
-                            value={productForm.image_url}
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
                             onChange={(e) =>
-                              updateProductField("image_url", e.target.value)
+                              setProductImageFile(e.target.files?.[0] || null)
                             }
-                            placeholder="https://example.com/image.jpg"
                           />
+
+                          {productImageFile && (
+                            <p className="muted">
+                              الصورة المختارة: {productImageFile.name}
+                            </p>
+                          )}
 
                           <label className="label">الحجم (اختياري)</label>
 
