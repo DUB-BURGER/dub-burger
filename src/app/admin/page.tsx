@@ -365,6 +365,41 @@ export default function AdminPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  // حذف صورة القسم من سجل القسم
+  async function deleteCategoryImage() {
+    if (!editingCategory || !categoryImage || busy) return;
+
+    if (!confirm("هل تريد حذف صورة هذا القسم؟")) return;
+
+    setBusy(true);
+    setError("");
+    setMessage("");
+
+    const { error } = await supabase
+      .from("categories")
+      .update({ image_url: null })
+      .eq("id", editingCategory);
+
+    if (error) {
+      notifyError("تعذر حذف صورة القسم: " + error.message);
+    } else {
+      setCategoryImage("");
+      setCategoryImageFile(null);
+
+      setCategories((prev) =>
+        prev.map((category) =>
+          category.id === editingCategory
+            ? { ...category, image_url: null }
+            : category
+        )
+      );
+
+      notifySuccess("تم حذف صورة القسم.");
+    }
+
+    setBusy(false);
+  }
+
   async function toggleCategory(category: Category) {
     const next = !category.is_active;
 
@@ -797,12 +832,26 @@ export default function AdminPage() {
                         />
 
                         {categoryImage && !categoryImageFile && (
-                          <img
-                            src={categoryImage}
-                            alt="صورة القسم الحالية"
-                            className="product-image"
-                            style={{ maxWidth: 180, marginTop: 10 }}
-                          />
+                          <>
+                            <img
+                              src={categoryImage}
+                              alt="صورة القسم الحالية"
+                              className="product-image"
+                              style={{ maxWidth: 180, marginTop: 10 }}
+                            />
+
+                            {editingCategory && (
+                              <button
+                                type="button"
+                                className="small-btn danger"
+                                disabled={busy}
+                                onClick={deleteCategoryImage}
+                                style={{ display: "block", marginTop: 10 }}
+                              >
+                                حذف الصورة
+                              </button>
+                            )}
+                          </>
                         )}
 
                         <label className="label">
