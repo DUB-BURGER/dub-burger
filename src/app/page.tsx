@@ -698,6 +698,15 @@ export default function HomePage() {
                   </div>
                 </section>
               )}
+              <section className="product-note-section">
+  <h3>لديك ملاحظات إضافية؟</h3>
+  <textarea
+    value={detailNote}
+    onChange={(e) => setDetailNote(e.target.value)}
+    placeholder="أضف ملاحظة"
+    rows={3}
+  />
+</section>
             </div>
 
             <div className="product-detail-footer">
