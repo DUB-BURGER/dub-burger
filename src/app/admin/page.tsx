@@ -148,7 +148,7 @@ async function markOrderPaid(order: AdminOrder) {
     .from("orders")
     .update({ payment_status: "paid" })
     .eq("id", order.id)
-    .eq("payment_status", "unpaid");
+    .in("payment_status", ["unpaid", "partially_paid"]);
 
   if (error) {
     notifyError("تعذر تأكيد الدفع: " + error.message);
@@ -1257,10 +1257,13 @@ async function completeWaiterCall(call: WaiterCall) {
                                     )}
 
                                     <p style={{ marginTop: 10 }}>
-  الدفع: غير مدفوع — الإجمالي:{" "}
+  الدفع:{" "}
+  {order.payment_status === "partially_paid"
+    ? "مدفوع جزئياً"
+    : "غير مدفوع"}
+  {" — الإجمالي: "}
   {Number(order.total).toLocaleString("ar-IQ")} د.ع
 </p>
-
 <button
   type="button"
   className="btn"
