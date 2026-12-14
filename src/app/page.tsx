@@ -21,9 +21,23 @@ type Product = {
   prep_time_minutes: number | null;
 };
 
+type Addon = {
+  id: string;
+  name: string;
+  price: number;
+  image_url: string | null;
+  is_active: boolean;
+};
+
+type ProductAddon = {
+  product_id: string;
+  addon_id: string;
+};
+
 type CartItem = {
   product: Product;
   quantity: number;
+  addons: Addon[];
 };
 
 type PopularItem = {
@@ -34,9 +48,16 @@ type PopularItem = {
 export default function HomePage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [addons, setAddons] = useState<Addon[]>([]);
+  const [productAddons, setProductAddons] = useState<ProductAddon[]>([]);
   const [popularItems, setPopularItems] = useState<PopularItem[]>([]);
+
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
+
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
+  const [detailQuantity, setDetailQuantity] = useState(1);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -99,41 +120,66 @@ export default function HomePage() {
         }
       }
 
-      const [cats, items] = await Promise.all([
-        supabase
-          .from("categories")
-          .select("id,name,image_url")
-          .eq("is_active", true)
-          .order("sort_order"),
+      const [cats, items, addonResult, relationResult] =
+        await Promise.all([
+          supabase
+            .from("categories")
+            .select("id,name,image_url")
+            .eq("is_active", true)
+            .order("sort_order"),
 
-        supabase
-          .from("products")
-          .select(
-            "id,category_id,name,description,image_url,size_label,price,prep_time_minutes"
-          )
-          .eq("is_published", true)
-          .eq("is_available", true)
-          .order("sort_order"),
-      ]);
+          supabase
+            .from("products")
+            .select(
+              "id,category_id,name,description,image_url,size_label,price,prep_time_minutes"
+            )
+            .eq("is_published", true)
+            .eq("is_available", true)
+            .order("sort_order"),
+
+          supabase
+            .from("addons")
+            .select("id,name,price,image_url,is_active")
+            .eq("is_active", true)
+            .order("sort_order"),
+
+          supabase
+            .from("product_addons")
+            .select("product_id,addon_id"),
+        ]);
 
       if (cats.error || items.error) {
         setError("تعذر تحميل القائمة. تحقق من اتصال الإنترنت.");
       } else {
         setCategories(cats.data || []);
         setProducts(items.data || []);
+      }
 
-        try {
-          const response = await fetch("/api/menu/popular", {
-            cache: "no-store",
-          });
+      if (addonResult.error) {
+        console.error("تعذر تحميل الإضافات:", addonResult.error);
+      } else {
+        setAddons((addonResult.data || []) as Addon[]);
+      }
 
-          if (response.ok) {
-            const result = await response.json();
-            setPopularItems(result.items || []);
-          }
-        } catch {
-          // القائمة العادية تبقى متاحة
+      if (relationResult.error) {
+        console.error("تعذر تحميل ربط الإضافات:", relationResult.error);
+      } else {
+        setProductAddons(
+          (relationResult.data || []) as ProductAddon[]
+        );
+      }
+
+      try {
+        const response = await fetch("/api/menu/popular", {
+          cache: "no-store",
+        });
+
+        if (response.ok) {
+          const result = await response.json();
+          setPopularItems(result.items || []);
         }
+      } catch {
+        // تبقى القائمة العادية متاحة
       }
 
       setLoading(false);
@@ -150,37 +196,103 @@ export default function HomePage() {
         Boolean(item.product)
     );
 
-  const addToCart = (product: Product) => {
+  function getProductAddons(productId: string) {
+    const ids = productAddons
+      .filter((item) => item.product_id === productId)
+      .map((item) => item.addon_id);
+
+    return addons.filter((addon) => ids.includes(addon.id));
+  }
+
+  function openProduct(product: Product) {
+    setSelectedProduct(product);
+    setSelectedAddonIds([]);
+    setDetailQuantity(1);
+    setError("");
+  }
+
+  function closeProduct() {
+    setSelectedProduct(null);
+    setSelectedAddonIds([]);
+    setDetailQuantity(1);
+  }
+
+  function toggleAddon(addonId: string) {
+    setSelectedAddonIds((current) =>
+      current.includes(addonId)
+        ? current.filter((id) => id !== addonId)
+        : [...current, addonId]
+    );
+  }
+
+  function addToCart(product: Product, selectedAddons: Addon[] = [], quantity = 1) {
     setSuccessOrder(null);
 
+    const addonKey = selectedAddons
+      .map((addon) => addon.id)
+      .sort()
+      .join(",");
+
     setCart((current) => {
-      const existing = current.find(
-        (item) => item.product.id === product.id
-      );
+      const existing = current.find((item) => {
+        const currentKey = item.addons
+          .map((addon) => addon.id)
+          .sort()
+          .join(",");
+
+        return item.product.id === product.id && currentKey === addonKey;
+      });
 
       if (existing) {
         return current.map((item) =>
-          item.product.id === product.id
-            ? { ...item, quantity: item.quantity + 1 }
+          item === existing
+            ? { ...item, quantity: item.quantity + quantity }
             : item
         );
       }
 
-      return [...current, { product, quantity: 1 }];
+      return [
+        ...current,
+        {
+          product,
+          quantity,
+          addons: selectedAddons,
+        },
+      ];
     });
-  };
+  }
 
-  const changeQuantity = (id: string, amount: number) => {
+  function changeQuantity(
+    productId: string,
+    addonIds: string[],
+    amount: number
+  ) {
+    const key = addonIds.slice().sort().join(",");
+
     setCart((current) =>
       current
-        .map((item) =>
-          item.product.id === id
-            ? { ...item, quantity: item.quantity + amount }
-            : item
-        )
+        .map((item) => {
+          const itemKey = item.addons
+            .map((addon) => addon.id)
+            .sort()
+            .join(",");
+
+          if (item.product.id === productId && itemKey === key) {
+            return { ...item, quantity: item.quantity + amount };
+          }
+
+          return item;
+        })
         .filter((item) => item.quantity > 0)
     );
-  };
+  }
+
+  function itemPrice(item: CartItem) {
+    return (
+      Number(item.product.price) +
+      item.addons.reduce((sum, addon) => sum + Number(addon.price), 0)
+    );
+  }
 
   const cartCount = cart.reduce(
     (sum, item) => sum + item.quantity,
@@ -188,10 +300,34 @@ export default function HomePage() {
   );
 
   const cartTotal = cart.reduce(
-    (sum, item) =>
-      sum + Number(item.product.price) * item.quantity,
+    (sum, item) => sum + itemPrice(item) * item.quantity,
     0
   );
+
+  const detailAddons = selectedProduct
+    ? getProductAddons(selectedProduct.id)
+    : [];
+
+  const selectedAddons = detailAddons.filter((addon) =>
+    selectedAddonIds.includes(addon.id)
+  );
+
+  const detailTotal = selectedProduct
+    ? (
+        Number(selectedProduct.price) +
+        selectedAddons.reduce(
+          (sum, addon) => sum + Number(addon.price),
+          0
+        )
+      ) * detailQuantity
+    : 0;
+
+  function confirmAddToCart() {
+    if (!selectedProduct) return;
+
+    addToCart(selectedProduct, selectedAddons, detailQuantity);
+    closeProduct();
+  }
 
   async function requestWaiter() {
     if (
@@ -250,6 +386,7 @@ export default function HomePage() {
           items: cart.map((item) => ({
             productId: item.product.id,
             quantity: item.quantity,
+            addonIds: item.addons.map((addon) => addon.id),
           })),
         }),
       });
@@ -281,7 +418,20 @@ export default function HomePage() {
     product: Product,
     popularQuantity?: number
   ) => (
-    <article className="menu-product" key={product.id}>
+    <article
+      className="menu-product"
+      key={product.id}
+      onClick={() => openProduct(product)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openProduct(product);
+        }
+      }}
+      style={{ cursor: "pointer" }}
+    >
       <div className="menu-product-image">
         {product.image_url ? (
           <img src={product.image_url} alt={product.name} />
@@ -293,7 +443,10 @@ export default function HomePage() {
           className="menu-add-button"
           type="button"
           disabled={sessionState !== "valid"}
-          onClick={() => addToCart(product)}
+          onClick={(e) => {
+            e.stopPropagation();
+            addToCart(product);
+          }}
           aria-label={`إضافة ${product.name} إلى السلة`}
         >
           +
@@ -320,6 +473,10 @@ export default function HomePage() {
             🔥 الأكثر طلباً
           </small>
         )}
+
+        <small style={{ color: "#c91525", marginTop: 7 }}>
+          اضغط لعرض التفاصيل
+        </small>
       </div>
     </article>
   );
@@ -441,6 +598,140 @@ export default function HomePage() {
         )}
       </main>
 
+      {selectedProduct && (
+        <div
+          className="product-detail-overlay"
+          onClick={closeProduct}
+        >
+          <section
+            className="product-detail-sheet"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`تفاصيل ${selectedProduct.name}`}
+          >
+            <div className="product-detail-header">
+              <span className="product-detail-handle"></span>
+
+              <button
+                type="button"
+                className="product-detail-close"
+                onClick={closeProduct}
+                aria-label="إغلاق"
+              >
+                ×
+              </button>
+            </div>
+
+            {selectedProduct.image_url ? (
+              <img
+                className="product-detail-image"
+                src={selectedProduct.image_url}
+                alt={selectedProduct.name}
+              />
+            ) : (
+              <div className="product-detail-no-image">🍔</div>
+            )}
+
+            <div className="product-detail-content">
+              <h2>{selectedProduct.name}</h2>
+
+              {selectedProduct.description && (
+                <p className="product-detail-description">
+                  {selectedProduct.description}
+                </p>
+              )}
+
+              {selectedProduct.size_label && (
+                <p className="product-detail-size">
+                  {selectedProduct.size_label}
+                </p>
+              )}
+
+              <div className="product-detail-base-price">
+                السعر الأساسي: {money(Number(selectedProduct.price))}
+              </div>
+
+              {detailAddons.length > 0 && (
+                <section className="product-addons-section">
+                  <h3>الإضافات</h3>
+                  <p>اختر الإضافات التي ترغب بها (اختياري).</p>
+
+                  <div className="product-addons-list">
+                    {detailAddons.map((addon) => {
+                      const checked = selectedAddonIds.includes(addon.id);
+
+                      return (
+                        <label
+                          key={addon.id}
+                          className={`product-addon-option ${
+                            checked ? "selected" : ""
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleAddon(addon.id)}
+                          />
+
+                          {addon.image_url && (
+                            <img
+                              src={addon.image_url}
+                              alt={addon.name}
+                            />
+                          )}
+
+                          <span className="product-addon-name">
+                            {addon.name}
+                          </span>
+
+                          <strong>
+                            + {money(Number(addon.price))}
+                          </strong>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+            </div>
+
+            <div className="product-detail-footer">
+              <div className="product-detail-quantity">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDetailQuantity((q) => Math.max(1, q - 1))
+                  }
+                >
+                  −
+                </button>
+
+                <strong>{detailQuantity}</strong>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDetailQuantity((q) => Math.min(20, q + 1))
+                  }
+                >
+                  +
+                </button>
+              </div>
+
+              <button
+                type="button"
+                className="product-detail-add-button"
+                disabled={sessionState !== "valid"}
+                onClick={confirmAddToCart}
+              >
+                أضف إلى السلة - {money(detailTotal)}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
       {cartOpen && (
         <div
           className="cart-overlay"
@@ -474,13 +765,25 @@ export default function HomePage() {
               </p>
             ) : (
               cart.map((item) => (
-                <div className="cart-item" key={item.product.id}>
+                <div
+                  className="cart-item"
+                  key={`${item.product.id}-${item.addons.map((a) => a.id).sort().join("-")}`}
+                >
                   <div>
                     <strong>{item.product.name}</strong>
+
+                    {item.addons.length > 0 && (
+                      <div className="cart-addon-list">
+                        {item.addons.map((addon) => (
+                          <small key={addon.id}>
+                            + {addon.name} ({money(Number(addon.price))})
+                          </small>
+                        ))}
+                      </div>
+                    )}
+
                     <p>
-                      {money(
-                        Number(item.product.price) * item.quantity
-                      )}
+                      {money(itemPrice(item) * item.quantity)}
                     </p>
                   </div>
 
@@ -488,7 +791,11 @@ export default function HomePage() {
                     <button
                       type="button"
                       onClick={() =>
-                        changeQuantity(item.product.id, -1)
+                        changeQuantity(
+                          item.product.id,
+                          item.addons.map((a) => a.id),
+                          -1
+                        )
                       }
                     >
                       −
@@ -499,7 +806,11 @@ export default function HomePage() {
                     <button
                       type="button"
                       onClick={() =>
-                        changeQuantity(item.product.id, 1)
+                        changeQuantity(
+                          item.product.id,
+                          item.addons.map((a) => a.id),
+                          1
+                        )
                       }
                     >
                       +
