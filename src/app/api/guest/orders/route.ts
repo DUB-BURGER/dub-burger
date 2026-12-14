@@ -326,7 +326,10 @@ export async function POST(request: NextRequest) {
       unit_price: unitPrice,
       quantity,
       size_label: product.size_label,
-      customer_note: null,
+      customer_note:
+  typeof item.customerNote === "string"
+    ? item.customerNote.trim() || null
+    : null,
       customizations: selectedAddons,
       line_total: lineTotal,
     });
