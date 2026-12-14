@@ -1,0 +1,50 @@
+
+name: Build DUB BURGER Desktop
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Windows application
+        run: npm run dist:win
+
+      - name: Create Windows 10 and 11 installers
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem "release" -Filter "*.exe" |
+            Where-Object { $_.Name -like "*Setup*" } |
+            Select-Object -First 1
+
+          if (-not $installer) {
+            throw "Installer not found"
+          }
+
+          Copy-Item $installer.FullName "release/DUB-BURGER-Windows-10.exe"
+          Copy-Item $installer.FullName "release/DUB-BURGER-Windows-11.exe"
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: DUB-BURGER-Windows-Installers
+          path: |
+            release/DUB-BURGER-Windows-10.exe
+            release/DUB-BURGER-Windows-11.exe
+          if-no-files-found: error
