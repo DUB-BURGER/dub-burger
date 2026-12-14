@@ -22,6 +22,7 @@ type CartItem = {
   productId?: unknown;
   quantity?: unknown;
   addonIds?: unknown;
+  customerNote?: unknown;
 };
 
 export async function POST(request: NextRequest) {
