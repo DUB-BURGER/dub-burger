@@ -94,11 +94,6 @@ export default function HomePage() {
               setTableLabel(result.table?.label || "");
               setSessionState("valid");
 
-              window.history.replaceState(
-                {},
-                "",
-                `/?table=${encodeURIComponent(table)}`
-              );
             }
           } catch {
             setError("تعذر الاتصال بالخادم للتحقق من الطاولة.");
