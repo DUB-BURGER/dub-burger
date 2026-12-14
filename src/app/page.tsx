@@ -334,7 +334,7 @@ export default function HomePage() {
   function confirmAddToCart() {
     if (!selectedProduct) return;
 
-    addToCart(selectedProduct, selectedAddons, detailQuantity);
+    addToCart(selectedProduct, selectedAddons, detailQuantity, detailNote);
     closeProduct();
   }
 
