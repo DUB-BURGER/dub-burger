@@ -229,7 +229,12 @@ export default function HomePage() {
     );
   }
 
-  function addToCart(product: Product, selectedAddons: Addon[] = [], quantity = 1) {
+  function addToCart(
+  product: Product,
+  selectedAddons: Addon[] = [],
+  quantity = 1,
+  customerNote = ""
+) {
     setSuccessOrder(null);
 
     const addonKey = selectedAddons
