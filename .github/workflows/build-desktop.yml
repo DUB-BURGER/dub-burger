@@ -24,7 +24,7 @@ jobs:
         run: npm ci
 
       - name: Build Windows application
-        run: npm run dist:win
+        run: npm run dist:win -- --publish never
 
       - name: Create Windows 10 and 11 installers
         shell: pwsh
