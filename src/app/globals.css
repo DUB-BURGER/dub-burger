@@ -1131,3 +1131,12 @@ body:has(.site-header) {
   border: none;
   font-size: 27px;
 }
+
+
+.restaurant-table-info {
+  text-align: center !important;
+}
+
+.notice.success {
+  text-align: center !important;
+}
