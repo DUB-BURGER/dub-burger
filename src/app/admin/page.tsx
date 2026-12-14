@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -30,10 +29,47 @@ type Product = {
   image_url: string | null;
   size_label: string | null;
   price: number;
-  prep_time_minutes: number;
+  prep_time_minutes: number | null;
   is_available: boolean;
   is_published: boolean;
   sort_order: number;
+};
+
+type OrderItem = {
+  id: string;
+  order_id: string;
+  product_name: string;
+  unit_price: number;
+  quantity: number;
+  size_label: string | null;
+  customer_note: string | null;
+  line_total: number;
+};
+
+type AdminOrder = {
+  id: string;
+  order_number: number;
+  dining_table_id: string;
+  customer_name: string | null;
+  status: string;
+  payment_status: string;
+  subtotal: number;
+  total: number;
+  notes: string | null;
+  created_at: string;
+  items: OrderItem[];
+};
+
+type WaiterCall = {
+  id: string;
+  dining_table_id: string;
+  status: string;
+  requested_at: string;
+};
+
+type TableActivity = {
+  orders: AdminOrder[];
+  waiterCalls: WaiterCall[];
 };
 
 async function sha256(value: string) {
@@ -51,7 +87,7 @@ const emptyProduct = {
   image_url: "",
   size_label: "",
   price: "",
-  prep_time_minutes: "15",
+  prep_time_minutes: "",
   is_available: true,
   is_published: true,
 };
@@ -63,6 +99,8 @@ export default function AdminPage() {
   const [tables, setTables] = useState<DiningTable[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [tableActivity, setTableActivity] = useState<Record<string, TableActivity>>({});
+  const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -97,6 +135,72 @@ export default function AdminPage() {
   function notifySuccess(text: string) {
     setMessage(text);
     setError("");
+  }
+
+  async function loadTableActivity(tableIds: string[]) {
+    if (!tableIds.length) {
+      setTableActivity({});
+      return;
+    }
+
+    const { data: orderRows, error: ordersError } = await supabase
+      .from("orders")
+      .select("id,order_number,dining_table_id,customer_name,status,payment_status,subtotal,total,notes,created_at")
+      .in("dining_table_id", tableIds)
+      .order("created_at", { ascending: false });
+
+    if (ordersError) {
+      console.error("تعذر تحميل الطلبات:", ordersError);
+      return;
+    }
+
+    const orders = orderRows || [];
+    const orderIds = orders.map((order) => order.id);
+    let items: OrderItem[] = [];
+
+    if (orderIds.length) {
+      const { data: itemRows, error: itemsError } = await supabase
+        .from("order_items")
+        .select("id,order_id,product_name,unit_price,quantity,size_label,customer_note,line_total")
+        .in("order_id", orderIds);
+
+      if (itemsError) {
+        console.error("تعذر تحميل تفاصيل الوجبات:", itemsError);
+        return;
+      }
+
+      items = (itemRows || []) as OrderItem[];
+    }
+
+    const { data: calls, error: callsError } = await supabase
+      .from("waiter_calls")
+      .select("id,dining_table_id,status,requested_at")
+      .in("dining_table_id", tableIds)
+      .eq("status", "pending")
+      .order("requested_at", { ascending: false });
+
+    if (callsError) {
+      console.error("تعذر تحميل استدعاءات النادل:", callsError);
+      return;
+    }
+
+    const result: Record<string, TableActivity> = {};
+
+    for (const tableId of tableIds) {
+      result[tableId] = {
+        orders: orders
+          .filter((order) => order.dining_table_id === tableId)
+          .map((order) => ({
+            ...order,
+            items: items.filter((item) => item.order_id === order.id),
+          })) as AdminOrder[],
+        waiterCalls: (calls || []).filter(
+          (call) => call.dining_table_id === tableId
+        ) as WaiterCall[],
+      };
+    }
+
+    setTableActivity(result);
   }
 
   async function load() {
@@ -147,8 +251,12 @@ export default function AdminPage() {
           .order("sort_order"),
       ]);
 
-    if (tableResult.error) notifyError("تعذر تحميل الطاولات.");
-    else setTables(tableResult.data || []);
+    if (tableResult.error) {
+      notifyError("تعذر تحميل الطاولات.");
+    } else {
+      setTables(tableResult.data || []);
+      await loadTableActivity((tableResult.data || []).map((table) => table.id));
+    }
 
     if (categoryResult.error) notifyError("تعذر تحميل الأقسام.");
     else setCategories(categoryResult.data || []);
@@ -162,6 +270,16 @@ export default function AdminPage() {
   useEffect(() => {
     void load();
   }, []);
+
+  useEffect(() => {
+    if (!tables.length) return;
+
+    const timer = window.setInterval(() => {
+      void loadTableActivity(tables.map((table) => table.id));
+    }, 5000);
+
+    return () => window.clearInterval(timer);
+  }, [tables]);
 
   async function addTable(e: React.FormEvent) {
     e.preventDefault();
@@ -499,7 +617,10 @@ export default function AdminPage() {
       image_url: product.image_url || "",
       size_label: product.size_label || "",
       price: String(product.price),
-      prep_time_minutes: String(product.prep_time_minutes),
+      prep_time_minutes:
+        product.prep_time_minutes == null
+          ? ""
+          : String(product.prep_time_minutes),
       is_available: product.is_available,
       is_published: product.is_published,
     });
@@ -521,7 +642,10 @@ export default function AdminPage() {
     e.preventDefault();
 
     const price = Number(productForm.price);
-    const prepTime = Number(productForm.prep_time_minutes);
+    const prepTime =
+      productForm.prep_time_minutes.trim() === ""
+        ? null
+        : Number(productForm.prep_time_minutes);
 
     if (!productForm.category_id) {
       notifyError("اختر القسم الذي تنتمي إليه الوجبة.");
@@ -538,8 +662,11 @@ export default function AdminPage() {
       return;
     }
 
-    if (!Number.isInteger(prepTime) || prepTime < 0) {
-      notifyError("أدخل مدة تحضير صحيحة.");
+    if (
+      prepTime !== null &&
+      (!Number.isInteger(prepTime) || prepTime < 0)
+    ) {
+      notifyError("أدخل مدة تحضير صحيحة أو اتركها فارغة.");
       return;
     }
 
@@ -767,40 +894,296 @@ export default function AdminPage() {
               <p>جاري تحميل البيانات...</p>
             ) : (
               <>
+
                 {section === "tables" && (
                   <>
                     <h2 className="section-title">كل الطاولات</h2>
 
                     <div className="table-grid">
-                      {tables.map((table) => (
-                        <article className="table-card" key={table.id}>
-                          <div className="topline">
-                            <b>طاولة {table.table_number}</b>
-                            <span className="muted">
-                              {table.is_active ? "نشطة" : "مخفية"}
-                            </span>
-                          </div>
+                      {tables.map((table) => {
+                        const activity = tableActivity[table.id] || {
+                          orders: [],
+                          waiterCalls: [],
+                        };
 
-                          <p className="muted">
-                            {table.label || "بدون اسم"}
-                          </p>
+                        const itemCount = activity.orders.reduce(
+                          (sum, order) =>
+                            sum +
+                            order.items.reduce(
+                              (n, item) => n + item.quantity,
+                              0
+                            ),
+                          0
+                        );
 
-                          {table.is_active && (
-                            <button
-                              className="small-btn danger"
-                              disabled={busy}
-                              onClick={() => void deactivateTable(table)}
+                        return (
+                          <article
+                            className="table-card"
+                            key={table.id}
+                            style={{
+                              cursor: "pointer",
+                              border: activity.waiterCalls.length
+                                ? "2px solid #16a34a"
+                                : undefined,
+                            }}
+                            onClick={() => setSelectedTableId(table.id)}
+                          >
+                            <div className="topline">
+                              <b>طاولة {table.table_number}</b>
+                              <span className="muted">
+                                {table.is_active ? "نشطة" : "مخفية"}
+                              </span>
+                            </div>
+
+                            <p className="muted">
+                              {table.label || "بدون اسم"}
+                            </p>
+
+                            <div
+                              style={{
+                                display: "flex",
+                                gap: 8,
+                                flexWrap: "wrap",
+                                margin: "10px 0",
+                              }}
                             >
-                              إخفاء الطاولة
+                              <span className="small-btn">
+                                الطلبات: {activity.orders.length}
+                              </span>
+                              <span className="small-btn">
+                                الوجبات: {itemCount}
+                              </span>
+                            </div>
+
+                            {activity.waiterCalls.length > 0 && (
+                              <div
+                                style={{
+                                  background: "#dcfce7",
+                                  color: "#166534",
+                                  padding: "10px",
+                                  borderRadius: 10,
+                                  fontWeight: 700,
+                                  margin: "10px 0",
+                                  textAlign: "center",
+                                }}
+                              >
+                                ✋ النادل مطلوب
+                              </div>
+                            )}
+
+                            {activity.orders[0] && (
+                              <div
+                                className="muted"
+                                style={{ margin: "8px 0" }}
+                              >
+                                آخر طلب #{activity.orders[0].order_number}
+
+                                {activity.orders[0].items
+                                  .slice(0, 2)
+                                  .map((item) => (
+                                    <div key={item.id}>
+                                      {item.product_name} × {item.quantity}
+                                    </div>
+                                  ))}
+                              </div>
+                            )}
+
+                            <button
+                              type="button"
+                              className="btn"
+                              style={{ marginTop: 8 }}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setSelectedTableId(table.id);
+                              }}
+                            >
+                              عرض تفاصيل الطاولة
                             </button>
-                          )}
-                        </article>
-                      ))}
+
+                            {table.is_active && (
+                              <button
+                                type="button"
+                                className="small-btn danger"
+                                disabled={busy}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  void deactivateTable(table);
+                                }}
+                                style={{ marginTop: 8 }}
+                              >
+                                إخفاء الطاولة
+                              </button>
+                            )}
+                          </article>
+                        );
+                      })}
 
                       {tables.length === 0 && (
                         <p className="muted">لا توجد طاولات بعد.</p>
                       )}
                     </div>
+
+                    {selectedTableId &&
+                      (() => {
+                        const table = tables.find(
+                          (item) => item.id === selectedTableId
+                        );
+
+                        const activity = tableActivity[selectedTableId] || {
+                          orders: [],
+                          waiterCalls: [],
+                        };
+
+                        if (!table) return null;
+
+                        return (
+                          <div
+                            role="presentation"
+                            onClick={() => setSelectedTableId(null)}
+                            style={{
+                              position: "fixed",
+                              inset: 0,
+                              zIndex: 2000,
+                              background: "rgba(0,0,0,.65)",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              padding: 12,
+                            }}
+                          >
+                            <div
+                              role="dialog"
+                              aria-modal="true"
+                              aria-label={`تفاصيل طاولة ${table.table_number}`}
+                              onClick={(event) => event.stopPropagation()}
+                              style={{
+                                background: "#fff",
+                                color: "#222",
+                                borderRadius: 16,
+                                width: "min(100%, 680px)",
+                                maxHeight: "90vh",
+                                overflowY: "auto",
+                                padding: 20,
+                              }}
+                            >
+                              <div className="topline">
+                                <h2>
+                                  تفاصيل طاولة {table.table_number}
+                                </h2>
+
+                                <button
+                                  type="button"
+                                  className="small-btn"
+                                  onClick={() => setSelectedTableId(null)}
+                                >
+                                  إغلاق ×
+                                </button>
+                              </div>
+
+                              {activity.waiterCalls.length > 0 && (
+                                <div
+                                  style={{
+                                    background: "#dcfce7",
+                                    color: "#166534",
+                                    borderRadius: 10,
+                                    padding: 12,
+                                    margin: "12px 0",
+                                    fontWeight: 700,
+                                  }}
+                                >
+                                  ✋ يوجد استدعاء نادل لهذه الطاولة
+                                </div>
+                              )}
+
+                              <h3>الطلبات والوجبات</h3>
+
+                              {activity.orders.length === 0 ? (
+                                <p className="muted">
+                                  لا توجد طلبات لهذه الطاولة حتى الآن.
+                                </p>
+                              ) : (
+                                activity.orders.map((order) => (
+                                  <div
+                                    key={order.id}
+                                    className="panel"
+                                    style={{
+                                      margin: "12px 0",
+                                      padding: 14,
+                                    }}
+                                  >
+                                    <div className="topline">
+                                      <b>الطلب #{order.order_number}</b>
+                                      <span className="muted">
+                                        {order.status}
+                                      </span>
+                                    </div>
+
+                                    <p className="muted">
+                                      {new Date(
+                                        order.created_at
+                                      ).toLocaleString("ar-IQ")}
+                                    </p>
+
+                                    {order.customer_name && (
+                                      <p>
+                                        الزبون: {order.customer_name}
+                                      </p>
+                                    )}
+
+                                    {order.items.map((item) => (
+                                      <div
+                                        key={item.id}
+                                        style={{
+                                          display: "flex",
+                                          justifyContent: "space-between",
+                                          gap: 12,
+                                          borderBottom: "1px solid #eee",
+                                          padding: "8px 0",
+                                        }}
+                                      >
+                                        <span>
+                                          {item.product_name} ×{" "}
+                                          {item.quantity}
+                                          {item.size_label
+                                            ? ` (${item.size_label})`
+                                            : ""}
+                                          {item.customer_note ? (
+                                            <small>
+                                              {" "}
+                                              — {item.customer_note}
+                                            </small>
+                                          ) : null}
+                                        </span>
+
+                                        <b>
+                                          {Number(
+                                            item.line_total
+                                          ).toLocaleString("ar-IQ")}{" "}
+                                          د.ع
+                                        </b>
+                                      </div>
+                                    ))}
+
+                                    {order.notes && (
+                                      <p>
+                                        ملاحظات الطلب: {order.notes}
+                                      </p>
+                                    )}
+
+                                    <p style={{ marginTop: 10 }}>
+                                      الدفع: {order.payment_status} — الإجمالي:{" "}
+                                      {Number(order.total).toLocaleString(
+                                        "ar-IQ"
+                                      )}{" "}
+                                      د.ع
+                                    </p>
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })()}
                   </>
                 )}
 
@@ -912,7 +1295,10 @@ export default function AdminPage() {
                                 className="small-btn danger"
                                 disabled={busy}
                                 onClick={deleteCategoryImage}
-                                style={{ display: "block", marginTop: 10 }}
+                                style={{
+                                  display: "block",
+                                  marginTop: 10,
+                                }}
                               >
                                 حذف الصورة
                               </button>
@@ -929,7 +1315,9 @@ export default function AdminPage() {
                           type="file"
                           accept="image/jpeg,image/png,image/webp"
                           onChange={(e) =>
-                            setCategoryImageFile(e.target.files?.[0] || null)
+                            setCategoryImageFile(
+                              e.target.files?.[0] || null
+                            )
                           }
                         />
 
@@ -969,7 +1357,10 @@ export default function AdminPage() {
 
                     <div className="table-grid">
                       {categories.map((category) => (
-                        <article className="table-card" key={category.id}>
+                        <article
+                          className="table-card"
+                          key={category.id}
+                        >
                           {category.image_url && (
                             <img
                               src={category.image_url}
@@ -1030,7 +1421,9 @@ export default function AdminPage() {
 
                     <div className="panel" style={{ margin: "18px 0" }}>
                       <h2>
-                        {editingProduct ? "تعديل الوجبة" : "إضافة وجبة جديدة"}
+                        {editingProduct
+                          ? "تعديل الوجبة"
+                          : "إضافة وجبة جديدة"}
                       </h2>
 
                       {activeCategories.length === 0 ? (
@@ -1039,7 +1432,10 @@ export default function AdminPage() {
 
                           <button
                             className="btn"
-                            style={{ display: "block", marginTop: 12 }}
+                            style={{
+                              display: "block",
+                              marginTop: 12,
+                            }}
                             onClick={() => setSection("categories")}
                           >
                             الانتقال إلى إدارة الأقسام
@@ -1053,14 +1449,20 @@ export default function AdminPage() {
                             className="field"
                             value={productForm.category_id}
                             onChange={(e) =>
-                              updateProductField("category_id", e.target.value)
+                              updateProductField(
+                                "category_id",
+                                e.target.value
+                              )
                             }
                             required
                           >
                             <option value="">اختر القسم</option>
 
                             {activeCategories.map((category) => (
-                              <option key={category.id} value={category.id}>
+                              <option
+                                key={category.id}
+                                value={category.id}
+                              >
                                 {category.name}
                               </option>
                             ))}
@@ -1086,7 +1488,10 @@ export default function AdminPage() {
                             rows={3}
                             value={productForm.description}
                             onChange={(e) =>
-                              updateProductField("description", e.target.value)
+                              updateProductField(
+                                "description",
+                                e.target.value
+                              )
                             }
                             placeholder="اكتب مكونات الوجبة..."
                           />
@@ -1096,7 +1501,10 @@ export default function AdminPage() {
                               src={productForm.image_url}
                               alt="صورة الوجبة الحالية"
                               className="product-image"
-                              style={{ maxWidth: 180, marginTop: 10 }}
+                              style={{
+                                maxWidth: 180,
+                                marginTop: 10,
+                              }}
                             />
                           )}
 
@@ -1109,7 +1517,9 @@ export default function AdminPage() {
                             type="file"
                             accept="image/jpeg,image/png,image/webp"
                             onChange={(e) =>
-                              setProductImageFile(e.target.files?.[0] || null)
+                              setProductImageFile(
+                                e.target.files?.[0] || null
+                              )
                             }
                           />
 
@@ -1119,13 +1529,18 @@ export default function AdminPage() {
                             </p>
                           )}
 
-                          <label className="label">الحجم (اختياري)</label>
+                          <label className="label">
+                            الحجم (اختياري)
+                          </label>
 
                           <input
                             className="field"
                             value={productForm.size_label}
                             onChange={(e) =>
-                              updateProductField("size_label", e.target.value)
+                              updateProductField(
+                                "size_label",
+                                e.target.value
+                              )
                             }
                             placeholder="مثلاً: عادي أو كبير"
                           />
@@ -1148,7 +1563,7 @@ export default function AdminPage() {
                           />
 
                           <label className="label">
-                            مدة التحضير بالدقائق
+                            مدة التحضير بالدقائق (اختياري)
                           </label>
 
                           <input
@@ -1163,7 +1578,7 @@ export default function AdminPage() {
                                 e.target.value
                               )
                             }
-                            required
+                            placeholder="اختياري — اتركه فارغاً إذا لم تحدد المدة"
                           />
 
                           <label className="label">
@@ -1271,7 +1686,10 @@ export default function AdminPage() {
                             </p>
 
                             <p className="muted">
-                              مدة التحضير: {product.prep_time_minutes} دقيقة
+                              مدة التحضير:{" "}
+                              {product.prep_time_minutes == null
+                                ? "غير محددة"
+                                : `${product.prep_time_minutes} دقيقة`}
                             </p>
 
                             <p className="muted">
@@ -1279,7 +1697,9 @@ export default function AdminPage() {
                                 ? "متوفرة"
                                 : "غير متوفرة"}{" "}
                               |{" "}
-                              {product.is_published ? "منشورة" : "غير منشورة"}
+                              {product.is_published
+                                ? "منشورة"
+                                : "غير منشورة"}
                             </p>
 
                             <div className="table-actions">
@@ -1294,7 +1714,10 @@ export default function AdminPage() {
                                 className="small-btn"
                                 disabled={busy}
                                 onClick={() =>
-                                  void toggleProduct(product, "is_available")
+                                  void toggleProduct(
+                                    product,
+                                    "is_available"
+                                  )
                                 }
                               >
                                 {product.is_available
@@ -1306,7 +1729,10 @@ export default function AdminPage() {
                                 className="small-btn danger"
                                 disabled={busy}
                                 onClick={() =>
-                                  void toggleProduct(product, "is_published")
+                                  void toggleProduct(
+                                    product,
+                                    "is_published"
+                                  )
                                 }
                               >
                                 {product.is_published
@@ -1333,4 +1759,4 @@ export default function AdminPage() {
       </main>
     </>
   );
-}
+}                
