@@ -2,7 +2,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
 type Category = {
@@ -37,7 +36,6 @@ export default function HomePage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [popularItems, setPopularItems] = useState<PopularItem[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
-
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [tableNo, setTableNo] = useState("");
@@ -53,7 +51,6 @@ export default function HomePage() {
   const [waiterSending, setWaiterSending] = useState(false);
   const [waiterRequested, setWaiterRequested] = useState(false);
   const [waiterMessage, setWaiterMessage] = useState("");
-
   const [successOrder, setSuccessOrder] = useState<{
     number: number;
     total: number;
@@ -67,7 +64,6 @@ export default function HomePage() {
     const params = new URLSearchParams(window.location.search);
     const table = params.get("table") || "";
     const token = params.get("token") || "";
-
     const supabase = createClient();
 
     (async () => {
@@ -132,16 +128,16 @@ export default function HomePage() {
         setProducts(items.data || []);
 
         try {
-          const popularResponse = await fetch("/api/menu/popular", {
+          const response = await fetch("/api/menu/popular", {
             cache: "no-store",
           });
 
-          if (popularResponse.ok) {
-            const popularResult = await popularResponse.json();
-            setPopularItems(popularResult.items || []);
+          if (response.ok) {
+            const result = await response.json();
+            setPopularItems(result.items || []);
           }
         } catch {
-          // تبقى القائمة العادية متاحة إذا تعذر تحميل الأكثر طلباً
+          // القائمة العادية تبقى متاحة
         }
       }
 
@@ -151,7 +147,7 @@ export default function HomePage() {
 
   const popularProducts = popularItems
     .map((item) => ({
-      product: products.find((product) => product.id === item.product_id),
+      product: products.find((p) => p.id === item.product_id),
       quantity: item.quantity,
     }))
     .filter(
@@ -179,11 +175,11 @@ export default function HomePage() {
     });
   };
 
-  const changeQuantity = (productId: string, amount: number) => {
+  const changeQuantity = (id: string, amount: number) => {
     setCart((current) =>
       current
         .map((item) =>
-          item.product.id === productId
+          item.product.id === id
             ? { ...item, quantity: item.quantity + amount }
             : item
         )
@@ -191,16 +187,7 @@ export default function HomePage() {
     );
   };
 
-  const removeFromCart = (productId: string) => {
-    setCart((current) =>
-      current.filter((item) => item.product.id !== productId)
-    );
-  };
-
-  const cartCount = cart.reduce(
-    (sum, item) => sum + item.quantity,
-    0
-  );
+  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   const cartTotal = cart.reduce(
     (sum, item) => sum + Number(item.product.price) * item.quantity,
@@ -208,9 +195,11 @@ export default function HomePage() {
   );
 
   async function requestWaiter() {
-    if (sessionState !== "valid" || waiterSending || waiterRequested) {
-      return;
-    }
+    if (
+      sessionState !== "valid" ||
+      waiterSending ||
+      waiterRequested
+    ) return;
 
     setWaiterSending(true);
     setWaiterMessage("");
@@ -227,12 +216,10 @@ export default function HomePage() {
         setWaiterMessage(
           result.error || "تعذر استدعاء النادل. حاول مرة أخرى."
         );
-        setWaiterSending(false);
-        return;
+      } else {
+        setWaiterRequested(true);
+        setWaiterMessage("تم استدعاء النادل. سيأتي إليك قريباً.");
       }
-
-      setWaiterRequested(true);
-      setWaiterMessage("تم استدعاء النادل. سيأتي إليك قريباً.");
     } catch {
       setWaiterMessage("تعذر الاتصال بالخادم. حاول مرة أخرى.");
     }
@@ -290,120 +277,92 @@ export default function HomePage() {
     setSending(false);
   };
 
-  const renderProductCard = (
+  const renderProduct = (
     product: Product,
     popularQuantity?: number
   ) => (
-    <article className="product-card" key={product.id}>
-      {product.image_url ? (
-        <img
-          className="product-image"
-          src={product.image_url}
-          alt={product.name}
-        />
-      ) : (
-        <div
-          className="product-image"
-          style={{
-            display: "grid",
-            placeItems: "center",
-            fontSize: 48,
-          }}
+    <article className="menu-product" key={product.id}>
+      <div className="menu-product-image">
+        {product.image_url ? (
+          <img src={product.image_url} alt={product.name} />
+        ) : (
+          <div className="menu-no-image">🍔</div>
+        )}
+
+        <button
+          className="menu-add-button"
+          type="button"
+          disabled={sessionState !== "valid"}
+          onClick={() => addToCart(product)}
+          aria-label={`إضافة ${product.name} إلى السلة`}
         >
-          🍔
-        </div>
-      )}
-
-      <h3>{product.name}</h3>
-
-      {product.description && (
-        <p className="muted">{product.description}</p>
-      )}
-
-      {product.size_label && (
-        <small>{product.size_label}</small>
-      )}
-
-      <div className="topline">
-        <span className="price">
-          {money(Number(product.price))}
-        </span>
-
-        {product.prep_time_minutes !== null &&
-          product.prep_time_minutes !== undefined && (
-            <small>⏱ {product.prep_time_minutes} دقيقة</small>
-          )}
+          +
+        </button>
       </div>
 
-      {popularQuantity !== undefined && (
-        <p
-          style={{
-            color: "#b77900",
-            fontWeight: "bold",
-            fontSize: 13,
-            margin: "10px 0 0",
-          }}
-        >
-          🔥 الأكثر طلباً — {popularQuantity} طلب
-        </p>
-      )}
+      <div className="menu-product-info">
+        <h3>{product.name}</h3>
 
-      <button
-        className="btn"
-        style={{ width: "100%", marginTop: 14 }}
-        disabled={sessionState !== "valid"}
-        onClick={() => addToCart(product)}
-      >
-        + أضف إلى السلة
-      </button>
+        {product.description && (
+          <p>{product.description}</p>
+        )}
+
+        {product.size_label && (
+          <small>{product.size_label}</small>
+        )}
+
+        <strong className="menu-price">
+          {money(Number(product.price))}
+        </strong>
+
+        {popularQuantity !== undefined && (
+          <small className="popular-label">
+            🔥 الأكثر طلباً
+          </small>
+        )}
+      </div>
     </article>
   );
 
   return (
-    <>
-      <header className="site-header">
-        <div className="brand">DUB BURGER</div>
-        <Link className="header-link" href="/login">
-          دخول الإدارة
-        </Link>
+    <div className="restaurant-page">
+      <header className="restaurant-header">
+        <div className="restaurant-brand">
+          <span className="brand-symbol">🍔</span>
+          <span>دوب بركر</span>
+        </div>
+
+        <a className="restaurant-menu-icon" href="#categories">
+          ☰
+        </a>
       </header>
 
-      <main className="container">
-        <section className="hero">
-          <div>
-            <h1>طعم يستاهل التجربة 🍔</h1>
-            <div>
-              أهلاً بك في دوب بركر، اختر وجبتك من قائمتنا.
-            </div>
+      <nav className="restaurant-categories" id="categories">
+        <a href="#cat-popular">🔥 اختيارات على ذوقك</a>
 
-            {tableNo && (
-              <p>
-                <b>رقم الطاولة: {tableNo}</b>
-                {tableLabel ? ` — ${tableLabel}` : ""}
-              </p>
-            )}
+        {categories.map((category) => (
+          <a key={category.id} href={`#cat-${category.id}`}>
+            {category.name}
+          </a>
+        ))}
+      </nav>
+
+      <main className="restaurant-content">
+        {tableNo && (
+          <div className="restaurant-table-info">
+            الطاولة: {tableLabel || tableNo}
           </div>
-
-          <div style={{ fontSize: 58 }}>🍔</div>
-        </section>
+        )}
 
         {sessionState === "checking" && (
           <div className="notice">
-            جاري التحقق من رمز الطاولة وفتح الجلسة...
+            جاري التحقق من الطاولة...
           </div>
         )}
 
         {sessionState === "valid" && (
           <div className="notice success">
-            <b>تم التحقق من الطاولة بنجاح.</b>
-            <br />
-            اختر وجباتك وأرسل طلبك عندما تنتهي.
-          </div>
-        )}
-
-        {sessionState === "invalid" && (
-          <div className="notice error">
-            {error || "رمز QR غير صالح. امسح الرمز الموجود على الطاولة."}
+            تم التحقق من الطاولة بنجاح.
           </div>
         )}
 
@@ -413,29 +372,11 @@ export default function HomePage() {
           </div>
         )}
 
-        <h2 className="section-title">الأقسام</h2>
-
-        <div className="category-row">
-          <a className="category-pill" href="#cat-popular">
-            ⭐ الأكثر طلباً
-          </a>
-
-          {categories.map((category) => (
-            <a
-              className="category-pill"
-              key={category.id}
-              href={`#cat-${category.id}`}
-            >
-              {category.name}
-            </a>
-          ))}
-
-          {!loading && categories.length === 0 && (
-            <span className="muted">
-              لا توجد أقسام منشورة حالياً.
-            </span>
-          )}
-        </div>
+        {sessionState === "invalid" && (
+          <div className="notice error">
+            {error || "رمز QR غير صالح. امسح الرمز مرة أخرى."}
+          </div>
+        )}
 
         {error && sessionState !== "invalid" && (
           <div className="notice error">{error}</div>
@@ -443,44 +384,30 @@ export default function HomePage() {
 
         {successOrder && (
           <div className="notice success">
-            <h3 style={{ marginTop: 0 }}>
-              تم إرسال طلبك بنجاح! 🎉
-            </h3>
-            <p>
-              رقم الطلب: <b>#{successOrder.number}</b>
-            </p>
-            <p>
-              الطاولة: <b>{successOrder.tableNumber}</b>
-            </p>
-            <p>
-              المجموع: <b>{money(successOrder.total)}</b>
-            </p>
+            <h3>تم إرسال طلبك بنجاح! 🎉</h3>
+            <p>رقم الطلب: #{successOrder.number}</p>
+            <p>الطاولة: {successOrder.tableNumber}</p>
+            <p>المجموع: {money(successOrder.total)}</p>
             <p>تم استلام طلبك وسيبدأ المطعم بتجهيزه.</p>
           </div>
         )}
 
         {loading ? (
-          <p>جاري تحميل القائمة...</p>
+          <p className="menu-loading">جاري تحميل القائمة...</p>
         ) : (
           <>
-            <section id="cat-popular">
-              <h2 className="section-title">
-                ⭐ الأكثر طلباً
-              </h2>
+            <section id="cat-popular" className="menu-section">
+              <h2>الأكثر طلباً</h2>
 
-              {popularProducts.length > 0 ? (
-                <div className="product-grid">
+              {popularProducts.length ? (
+                <div className="menu-list">
                   {popularProducts.map((item) =>
-                    renderProductCard(
-                      item.product,
-                      item.quantity
-                    )
+                    renderProduct(item.product, item.quantity)
                   )}
                 </div>
               ) : (
-                <div className="notice">
-                  ستظهر هنا الوجبات الأكثر طلباً تلقائياً بعد
-                  استقبال الطلبات.
+                <div className="menu-empty">
+                  ستظهر الوجبات الأكثر طلباً هنا.
                 </div>
               )}
             </section>
@@ -492,142 +419,95 @@ export default function HomePage() {
 
               return (
                 <section
+                  className="menu-section"
                   id={`cat-${category.id}`}
                   key={category.id}
                 >
-                  <h2 className="section-title">
-                    {category.name}
-                  </h2>
+                  <h2>{category.name}</h2>
 
-                  <div className="product-grid">
-                    {list.map((product) =>
-                      renderProductCard(product)
-                    )}
-                  </div>
+                  {list.length ? (
+                    <div className="menu-list">
+                      {list.map((product) => renderProduct(product))}
+                    </div>
+                  ) : (
+                    <div className="menu-empty">
+                      لا توجد وجبات في هذا القسم حالياً.
+                    </div>
+                  )}
                 </section>
               );
             })}
           </>
         )}
 
-        <section
-          id="cart"
-          className="panel"
-          style={{
-            marginTop: 35,
-            border: "2px solid #ffc928",
-          }}
-        >
-          <div className="topline">
-            <h2 style={{ margin: 0 }}>🛒 سلة طلباتي</h2>
-            <b>{cartCount} قطعة</b>
-          </div>
+        <section className="restaurant-cart" id="cart">
+          <h2>🛒 سلة الطلبات</h2>
 
           {cart.length === 0 ? (
-            <p className="muted">
-              السلة فارغة. أضف الوجبات التي تريدها.
-            </p>
+            <p>السلة فارغة. أضف الوجبات التي تريدها.</p>
           ) : (
-            <div style={{ marginTop: 15 }}>
-              {cart.map((item) => (
-                <div
-                  key={item.product.id}
-                  style={{
-                    borderBottom: "1px solid #eee",
-                    padding: "13px 0",
-                  }}
-                >
-                  <div className="topline">
-                    <b>{item.product.name}</b>
-                    <b className="price">
-                      {money(
-                        Number(item.product.price) * item.quantity
-                      )}
-                    </b>
-                  </div>
-
-                  <div
-                    className="topline"
-                    style={{ marginTop: 10 }}
-                  >
-                    <div style={{ display: "flex", gap: 8 }}>
-                      <button
-                        className="small-btn"
-                        onClick={() =>
-                          changeQuantity(item.product.id, -1)
-                        }
-                      >
-                        −
-                      </button>
-
-                      <b style={{ padding: "5px 10px" }}>
-                        {item.quantity}
-                      </b>
-
-                      <button
-                        className="small-btn"
-                        onClick={() =>
-                          changeQuantity(item.product.id, 1)
-                        }
-                      >
-                        +
-                      </button>
-                    </div>
-
-                    <button
-                      className="small-btn danger"
-                      onClick={() =>
-                        removeFromCart(item.product.id)
-                      }
-                    >
-                      حذف
-                    </button>
-                  </div>
+            cart.map((item) => (
+              <div className="cart-item" key={item.product.id}>
+                <div>
+                  <strong>{item.product.name}</strong>
+                  <p>
+                    {money(
+                      Number(item.product.price) * item.quantity
+                    )}
+                  </p>
                 </div>
-              ))}
 
-              <div
-                className="topline"
-                style={{ marginTop: 18 }}
-              >
-                <b>إجمالي السلة</b>
-                <strong className="price">
-                  {money(cartTotal)}
-                </strong>
+                <div className="cart-quantity">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      changeQuantity(item.product.id, -1)
+                    }
+                  >
+                    −
+                  </button>
+
+                  <b>{item.quantity}</b>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      changeQuantity(item.product.id, 1)
+                    }
+                  >
+                    +
+                  </button>
+                </div>
               </div>
-            </div>
+            ))
           )}
+
+          <div className="cart-total">
+            <strong>المجموع</strong>
+            <strong>{money(cartTotal)}</strong>
+          </div>
 
           <label className="label">اسمك (اختياري)</label>
           <input
             className="field"
             value={customerName}
-            onChange={(event) =>
-              setCustomerName(event.target.value)
-            }
+            onChange={(e) => setCustomerName(e.target.value)}
             placeholder="مثلاً: أحمد"
             maxLength={80}
           />
 
-          <label className="label">
-            ملاحظات الطلب (اختياري)
-          </label>
+          <label className="label">ملاحظات الطلب (اختياري)</label>
           <textarea
             className="field"
             rows={3}
             value={notes}
-            onChange={(event) => setNotes(event.target.value)}
+            onChange={(e) => setNotes(e.target.value)}
             placeholder="أي ملاحظات إضافية للمطعم..."
             maxLength={500}
           />
 
           <button
-            className="btn"
-            style={{
-              width: "100%",
-              padding: 15,
-              fontSize: 17,
-            }}
+            className="restaurant-send-button"
             disabled={
               cart.length === 0 ||
               sending ||
@@ -635,90 +515,51 @@ export default function HomePage() {
             }
             onClick={sendOrder}
           >
-            {sending
-              ? "جاري إرسال الطلب..."
-              : "إرسال الطلب إلى المطعم"}
+            {sending ? "جاري إرسال الطلب..." : "إرسال الطلب إلى المطعم"}
           </button>
 
-          <p className="muted" style={{ fontSize: 12 }}>
-            سيتم إرسال طلبك مستقلاً، وستُضاف طلبات بقية الجالسين
-            إلى حساب الطاولة نفسها.
+          <p className="cart-note">
+            ستُضاف طلبات بقية الجالسين إلى حساب الطاولة نفسها.
           </p>
         </section>
       </main>
 
       {sessionState === "valid" && (
-        <div
-          style={{
-            position: "fixed",
-            bottom: 18,
-            right: 0,
-            left: 0,
-            zIndex: 999,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: 8,
-            pointerEvents: "none",
-          }}
-        >
+        <div className="waiter-area">
           {waiterMessage && (
-            <div
-              style={{
-                background: "#222",
-                color: "#fff",
-                padding: "10px 16px",
-                borderRadius: 12,
-                fontSize: 13,
-                boxShadow: "0 3px 15px rgba(0,0,0,.2)",
-                maxWidth: "90%",
-                textAlign: "center",
-              }}
-            >
-              {waiterMessage}
-            </div>
+            <div className="waiter-message">{waiterMessage}</div>
           )}
 
           <button
             type="button"
+            className={`waiter-button ${waiterRequested ? "requested" : ""}`}
             onClick={requestWaiter}
             disabled={waiterSending || waiterRequested}
-            aria-label="استدعاء النادل"
-            style={{
-              pointerEvents: "auto",
-              border: "none",
-              borderRadius: 40,
-              padding: "13px 25px",
-              minWidth: 190,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 12,
-              fontSize: 17,
-              fontWeight: "bold",
-              color: "#fff",
-              background: waiterRequested
-                ? "#168443"
-                : "#777",
-              boxShadow: "0 4px 18px rgba(0,0,0,.25)",
-              cursor:
-                waiterSending || waiterRequested
-                  ? "default"
-                  : "pointer",
-              opacity: waiterSending ? 0.8 : 1,
-            }}
           >
-            <span style={{ fontSize: 27 }}>✋</span>
-            <span>
-              {waiterSending
-                ? "جاري الاستدعاء..."
-                : waiterRequested
-                  ? "تم استدعاء النادل"
-                  : "استدعاء النادل"}
-            </span>
+            <span>✋</span>
+            {waiterSending
+              ? "جاري الاستدعاء..."
+              : waiterRequested
+                ? "تم استدعاء النادل"
+                : "استدعاء النادل"}
           </button>
         </div>
       )}
-    </>
+
+      <button
+        type="button"
+        className="mobile-cart-bar"
+        onClick={() => {
+          document.getElementById("cart")?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+          });
+        }}
+      >
+        {cartCount === 0
+          ? "أضف منتجات بقيمة 3000 د.ع لتبدأ الطلب"
+          : `${cartCount} منتجات — ${money(cartTotal)} — عرض السلة`}
+      </button>
+    </div>
   );
 }
