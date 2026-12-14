@@ -1144,19 +1144,42 @@ async function completeWaiterCall(call: WaiterCall) {
                               </div>
 
                               {activity.waiterCalls.length > 0 && (
-                                <div
-                                  style={{
-                                    background: "#dcfce7",
-                                    color: "#166534",
-                                    borderRadius: 10,
-                                    padding: 12,
-                                    margin: "12px 0",
-                                    fontWeight: 700,
-                                  }}
-                                >
-                                  ✋ يوجد استدعاء نادل لهذه الطاولة
-                                </div>
-                              )}
+  <div
+    style={{
+      background: "#dcfce7",
+      color: "#166534",
+      borderRadius: 10,
+      padding: 12,
+      margin: "12px 0",
+      fontWeight: 700,
+    }}
+  >
+    ✋ يوجد استدعاء نادل لهذه الطاولة
+
+    {activity.waiterCalls.map((call) => (
+      <div
+        key={call.id}
+        style={{
+          background: "#fff",
+          padding: 10,
+          borderRadius: 8,
+          marginTop: 10,
+        }}
+      >
+        <p>استدعاء النادل قيد الانتظار</p>
+
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          onClick={() => void completeWaiterCall(call)}
+        >
+          تم تلبية طلب النادل
+        </button>
+      </div>
+    ))}
+  </div>
+)}
 
                               <h3>الطلبات والوجبات</h3>
 
