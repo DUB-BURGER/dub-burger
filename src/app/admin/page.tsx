@@ -216,9 +216,7 @@ export default function AdminPage() {
       url: `${base}/?table=${number}&token=${encodeURIComponent(token)}`,
     });
 
-    notifySuccess(
-      `تمت إضافة الطاولة ${number}. احتفظ برمز QR الآن.`
-    );
+    notifySuccess(`تمت إضافة الطاولة ${number}. احتفظ برمز QR الآن.`);
 
     setTables((prev) =>
       [...prev, data].sort((a, b) => a.table_number - b.table_number)
@@ -253,7 +251,6 @@ export default function AdminPage() {
     setBusy(false);
   }
 
-  // رفع الصور مباشرة إلى Supabase Storage
   async function uploadMenuImage(
     file: File,
     folder: "categories" | "products"
@@ -365,7 +362,6 @@ export default function AdminPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  // حذف صورة القسم من سجل القسم
   async function deleteCategoryImage() {
     if (!editingCategory || !categoryImage || busy) return;
 
@@ -395,6 +391,66 @@ export default function AdminPage() {
       );
 
       notifySuccess("تم حذف صورة القسم.");
+    }
+
+    setBusy(false);
+  }
+
+  // حذف القسم مع منع حذفه إذا كان يحتوي على وجبات
+  async function deleteCategory(category: Category) {
+    if (busy) return;
+
+    if (
+      !confirm(
+        `هل تريد حذف قسم "${category.name}"؟ لا يمكن التراجع عن هذا الإجراء.`
+      )
+    ) {
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+    setMessage("");
+
+    const { count, error: countError } = await supabase
+      .from("products")
+      .select("id", { count: "exact", head: true })
+      .eq("category_id", category.id);
+
+    if (countError) {
+      notifyError("تعذر التحقق من وجبات القسم.");
+      setBusy(false);
+      return;
+    }
+
+    if ((count || 0) > 0) {
+      notifyError(
+        `لا يمكن حذف هذا القسم لأنه يحتوي على ${count} وجبة. انقل الوجبات إلى قسم آخر أولاً.`
+      );
+      setBusy(false);
+      return;
+    }
+
+    const { error: deleteError } = await supabase
+      .from("categories")
+      .delete()
+      .eq("id", category.id);
+
+    if (deleteError) {
+      notifyError("تعذر حذف القسم: " + deleteError.message);
+    } else {
+      setCategories((prev) =>
+        prev.filter((item) => item.id !== category.id)
+      );
+
+      if (editingCategory === category.id) {
+        setEditingCategory(null);
+        setCategoryName("");
+        setCategoryImage("");
+        setCategoryImageFile(null);
+      }
+
+      notifySuccess("تم حذف القسم بنجاح.");
     }
 
     setBusy(false);
@@ -659,6 +715,16 @@ export default function AdminPage() {
                   ×
                 </button>
               </div>
+
+              <button
+                className="header-link"
+                onClick={() => {
+                  setSection("tables");
+                  setMenuOpen(false);
+                }}
+              >
+                إدارة الطاولات
+              </button>
 
               <button
                 className="header-link"
@@ -932,6 +998,14 @@ export default function AdminPage() {
                               onClick={() => void toggleCategory(category)}
                             >
                               {category.is_active ? "إخفاء" : "تفعيل"}
+                            </button>
+
+                            <button
+                              className="small-btn danger"
+                              disabled={busy}
+                              onClick={() => void deleteCategory(category)}
+                            >
+                              حذف القسم
                             </button>
                           </div>
                         </article>
