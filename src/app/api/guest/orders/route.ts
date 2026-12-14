@@ -21,7 +21,7 @@ function safeEqual(a: string, b: string) {
 type CartItem = {
   productId?: unknown;
   quantity?: unknown;
-  customerNote?: unknown;
+  addonIds?: unknown;
 };
 
 export async function POST(request: NextRequest) {
@@ -35,7 +35,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // قراءة جلسة الزبون من ملف تعريف الارتباط الآمن
   const cookie = request.cookies.get("dub_guest_session")?.value || "";
   const separator = cookie.indexOf(".");
 
@@ -60,11 +59,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let body: {
-    items?: unknown;
-    customerName?: unknown;
-    notes?: unknown;
-  };
+  let body: { items?: unknown };
 
   try {
     body = await request.json();
@@ -75,7 +70,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 30) {
+  if (
+    !Array.isArray(body.items) ||
+    body.items.length < 1 ||
+    body.items.length > 30
+  ) {
     return NextResponse.json(
       { error: "السلة فارغة أو تحتوي على عدد كبير من الأصناف." },
       { status: 400 }
@@ -84,32 +83,38 @@ export async function POST(request: NextRequest) {
 
   const items = body.items as CartItem[];
 
+  const uuidPattern =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
   for (const item of items) {
     if (
       typeof item.productId !== "string" ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.productId) ||
+      !uuidPattern.test(item.productId) ||
       !Number.isSafeInteger(item.quantity) ||
       Number(item.quantity) < 1 ||
       Number(item.quantity) > 20 ||
-      (item.customerNote !== undefined &&
-        (typeof item.customerNote !== "string" || item.customerNote.length > 300))
+      (item.addonIds !== undefined &&
+        (!Array.isArray(item.addonIds) ||
+          item.addonIds.length > 20 ||
+          !item.addonIds.every(
+            (id) => typeof id === "string" && uuidPattern.test(id)
+          )))
     ) {
       return NextResponse.json(
-        { error: "يوجد صنف أو كمية أو ملاحظة غير صالحة." },
+        { error: "يوجد صنف أو كمية أو إضافة غير صالحة." },
+        { status: 400 }
+      );
+    }
+
+    const ids = (item.addonIds || []) as string[];
+
+    if (new Set(ids).size !== ids.length) {
+      return NextResponse.json(
+        { error: "توجد إضافة مكررة في أحد الأصناف." },
         { status: 400 }
       );
     }
   }
-
-  const customerName =
-    typeof body.customerName === "string"
-      ? body.customerName.trim().slice(0, 80)
-      : null;
-
-  const notes =
-    typeof body.notes === "string"
-      ? body.notes.trim().slice(0, 500)
-      : null;
 
   const db = createClient(url, key, {
     auth: {
@@ -118,7 +123,6 @@ export async function POST(request: NextRequest) {
     },
   });
 
-  // التحقق من الجلسة وعدم قبول الجلسات المنتهية
   const { data: session, error: sessionError } = await db
     .from("guest_sessions")
     .select("id,dining_table_id,session_token_hash,expires_at")
@@ -137,7 +141,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // التأكد من أن الطاولة ما زالت مفعّلة
   const { data: table, error: tableError } = await db
     .from("dining_tables")
     .select("id,table_number,is_active")
@@ -151,22 +154,83 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // جلب الأسعار والأسماء من قاعدة البيانات، وليس من هاتف الزبون
-  const productIds = [...new Set(items.map((item) => String(item.productId)))];
+  const productIds = [
+    ...new Set(items.map((item) => String(item.productId))),
+  ];
 
   const { data: products, error: productsError } = await db
     .from("products")
     .select("id,name,price,size_label,is_available,is_published")
     .in("id", productIds);
 
-  if (productsError || !products || products.length !== productIds.length) {
+  if (
+    productsError ||
+    !products ||
+    products.length !== productIds.length
+  ) {
     return NextResponse.json(
       { error: "تعذر التحقق من أصناف الطلب." },
       { status: 400 }
     );
   }
 
-  const productMap = new Map(products.map((product) => [product.id, product]));
+  const allAddonIds = [
+    ...new Set(
+      items.flatMap((item) => (item.addonIds || []) as string[])
+    ),
+  ];
+
+  let addonRows: {
+    id: string;
+    name: string;
+    price: number;
+    is_active: boolean;
+  }[] = [];
+
+  let relationRows: {
+    product_id: string;
+    addon_id: string;
+  }[] = [];
+
+  if (allAddonIds.length > 0) {
+    const [addonResult, relationResult] = await Promise.all([
+      db
+        .from("addons")
+        .select("id,name,price,is_active")
+        .in("id", allAddonIds),
+
+      db
+        .from("product_addons")
+        .select("product_id,addon_id")
+        .in("product_id", productIds)
+        .in("addon_id", allAddonIds),
+    ]);
+
+    if (addonResult.error || relationResult.error) {
+      return NextResponse.json(
+        { error: "تعذر التحقق من الإضافات المختارة." },
+        { status: 400 }
+      );
+    }
+
+    addonRows = addonResult.data || [];
+    relationRows = relationResult.data || [];
+
+    if (addonRows.length !== allAddonIds.length) {
+      return NextResponse.json(
+        { error: "إحدى الإضافات المختارة لم تعد موجودة." },
+        { status: 400 }
+      );
+    }
+  }
+
+  const productMap = new Map(
+    products.map((product) => [product.id, product])
+  );
+
+  const addonMap = new Map(
+    addonRows.map((addon) => [addon.id, addon])
+  );
 
   const orderItems = [];
   let subtotal = 0;
@@ -174,10 +238,14 @@ export async function POST(request: NextRequest) {
   for (const item of items) {
     const product = productMap.get(String(item.productId));
     const quantity = Number(item.quantity);
+    const selectedIds = (item.addonIds || []) as string[];
 
     if (!product || !product.is_available || !product.is_published) {
       return NextResponse.json(
-        { error: "أحد الأصناف لم يعد متاحاً. حدّث القائمة وحاول مجدداً." },
+        {
+          error:
+            "أحد الأصناف لم يعد متاحاً. حدّث القائمة وحاول مجدداً.",
+        },
         { status: 409 }
       );
     }
@@ -191,7 +259,52 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const lineTotal = Math.round(unitPrice * quantity * 100) / 100;
+    const selectedAddons = [];
+
+    for (const addonId of selectedIds) {
+      const addon = addonMap.get(addonId);
+
+      const isLinked = relationRows.some(
+        (relation) =>
+          relation.product_id === product.id &&
+          relation.addon_id === addonId
+      );
+
+      if (!addon || !addon.is_active || !isLinked) {
+        return NextResponse.json(
+          {
+            error:
+              "إحدى الإضافات غير متاحة لهذه الوجبة. حدّث القائمة وحاول مجدداً.",
+          },
+          { status: 409 }
+        );
+      }
+
+      const addonPrice = Number(addon.price);
+
+      if (!Number.isFinite(addonPrice) || addonPrice < 0) {
+        return NextResponse.json(
+          { error: "تعذر التحقق من سعر إحدى الإضافات." },
+          { status: 400 }
+        );
+      }
+
+      selectedAddons.push({
+        id: addon.id,
+        name: addon.name,
+        price: addonPrice,
+      });
+    }
+
+    const addonsTotal = selectedAddons.reduce(
+      (sum, addon) => sum + addon.price,
+      0
+    );
+
+    const finalUnitPrice = unitPrice + addonsTotal;
+    const lineTotal =
+      Math.round(finalUnitPrice * quantity * 100) / 100;
+
     subtotal += lineTotal;
 
     orderItems.push({
@@ -200,30 +313,25 @@ export async function POST(request: NextRequest) {
       unit_price: unitPrice,
       quantity,
       size_label: product.size_label,
-      customer_note:
-        typeof item.customerNote === "string"
-          ? item.customerNote.trim().slice(0, 300) || null
-          : null,
-      customizations: [],
+      customer_note: null,
+      customizations: selectedAddons,
       line_total: lineTotal,
     });
   }
 
   subtotal = Math.round(subtotal * 100) / 100;
 
-  // إنشاء طلب مستقل لهذا الهاتف، مع ربطه بالطاولة المشتركة
-  // order_number يُترك لقاعدة البيانات كي تولّده تلقائياً
   const { data: order, error: orderError } = await db
     .from("orders")
     .insert({
       dining_table_id: table.id,
       guest_session_id: session.id,
-      customer_name: customerName,
+      customer_name: null,
       status: "received",
       payment_status: "unpaid",
       subtotal,
       total: subtotal,
-      notes,
+      notes: null,
     })
     .select("id,order_number")
     .single();
@@ -235,7 +343,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // حفظ أصناف الطلب
   const rows = orderItems.map((item) => ({
     ...item,
     order_id: order.id,
@@ -246,11 +353,13 @@ export async function POST(request: NextRequest) {
     .insert(rows);
 
   if (itemsError) {
-    // منع بقاء طلب بلا أصناف إذا فشل الحفظ
     await db.from("orders").delete().eq("id", order.id);
 
     return NextResponse.json(
-      { error: "لم يكتمل حفظ أصناف الطلب. يرجى المحاولة مرة أخرى." },
+      {
+        error:
+          "لم يكتمل حفظ أصناف الطلب. يرجى المحاولة مرة أخرى.",
+      },
       { status: 503 }
     );
   }
