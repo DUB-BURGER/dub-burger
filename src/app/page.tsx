@@ -36,6 +36,8 @@ export default function HomePage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [popularItems, setPopularItems] = useState<PopularItem[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartOpen, setCartOpen] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [tableNo, setTableNo] = useState("");
@@ -51,6 +53,7 @@ export default function HomePage() {
   const [waiterSending, setWaiterSending] = useState(false);
   const [waiterRequested, setWaiterRequested] = useState(false);
   const [waiterMessage, setWaiterMessage] = useState("");
+
   const [successOrder, setSuccessOrder] = useState<{
     number: number;
     total: number;
@@ -187,10 +190,14 @@ export default function HomePage() {
     );
   };
 
-  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const cartCount = cart.reduce(
+    (sum, item) => sum + item.quantity,
+    0
+  );
 
   const cartTotal = cart.reduce(
-    (sum, item) => sum + Number(item.product.price) * item.quantity,
+    (sum, item) =>
+      sum + Number(item.product.price) * item.quantity,
     0
   );
 
@@ -199,7 +206,9 @@ export default function HomePage() {
       sessionState !== "valid" ||
       waiterSending ||
       waiterRequested
-    ) return;
+    ) {
+      return;
+    }
 
     setWaiterSending(true);
     setWaiterMessage("");
@@ -218,7 +227,9 @@ export default function HomePage() {
         );
       } else {
         setWaiterRequested(true);
-        setWaiterMessage("تم استدعاء النادل. سيأتي إليك قريباً.");
+        setWaiterMessage(
+          "تم استدعاء النادل. سيأتي إليك قريباً."
+        );
       }
     } catch {
       setWaiterMessage("تعذر الاتصال بالخادم. حاول مرة أخرى.");
@@ -270,6 +281,7 @@ export default function HomePage() {
       setCart([]);
       setCustomerName("");
       setNotes("");
+      setCartOpen(false);
     } catch {
       setError("تعذر الاتصال بالخادم. حاول مرة أخرى.");
     }
@@ -328,8 +340,8 @@ export default function HomePage() {
     <div className="restaurant-page">
       <header className="restaurant-header">
         <div className="restaurant-brand">
-          <span className="brand-symbol">🍔</span>
-          <span>دوب بركر</span>
+          <span className="restaurant-logo-dub">DUB</span>
+          <span className="restaurant-logo-burger">BURGER</span>
         </div>
 
         <a className="restaurant-menu-icon" href="#categories">
@@ -439,100 +451,140 @@ export default function HomePage() {
             })}
           </>
         )}
-
-        <section className="restaurant-cart" id="cart">
-          <h2>🛒 سلة الطلبات</h2>
-
-          {cart.length === 0 ? (
-            <p>السلة فارغة. أضف الوجبات التي تريدها.</p>
-          ) : (
-            cart.map((item) => (
-              <div className="cart-item" key={item.product.id}>
-                <div>
-                  <strong>{item.product.name}</strong>
-                  <p>
-                    {money(
-                      Number(item.product.price) * item.quantity
-                    )}
-                  </p>
-                </div>
-
-                <div className="cart-quantity">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      changeQuantity(item.product.id, -1)
-                    }
-                  >
-                    −
-                  </button>
-
-                  <b>{item.quantity}</b>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      changeQuantity(item.product.id, 1)
-                    }
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
-
-          <div className="cart-total">
-            <strong>المجموع</strong>
-            <strong>{money(cartTotal)}</strong>
-          </div>
-
-          <label className="label">اسمك (اختياري)</label>
-          <input
-            className="field"
-            value={customerName}
-            onChange={(e) => setCustomerName(e.target.value)}
-            placeholder="مثلاً: أحمد"
-            maxLength={80}
-          />
-
-          <label className="label">ملاحظات الطلب (اختياري)</label>
-          <textarea
-            className="field"
-            rows={3}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="أي ملاحظات إضافية للمطعم..."
-            maxLength={500}
-          />
-
-          <button
-            className="restaurant-send-button"
-            disabled={
-              cart.length === 0 ||
-              sending ||
-              sessionState !== "valid"
-            }
-            onClick={sendOrder}
-          >
-            {sending ? "جاري إرسال الطلب..." : "إرسال الطلب إلى المطعم"}
-          </button>
-
-          <p className="cart-note">
-            ستُضاف طلبات بقية الجالسين إلى حساب الطاولة نفسها.
-          </p>
-        </section>
       </main>
+
+      {cartOpen && (
+        <div
+          className="cart-overlay"
+          onClick={() => setCartOpen(false)}
+        >
+          <section
+            className="cart-bottom-sheet"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="سلة الطلبات"
+          >
+            <div className="cart-sheet-handle"></div>
+
+            <div className="cart-sheet-header">
+              <h2>🛒 سلة الطلبات</h2>
+
+              <button
+                type="button"
+                className="cart-close-button"
+                onClick={() => setCartOpen(false)}
+                aria-label="إغلاق السلة"
+              >
+                ×
+              </button>
+            </div>
+
+            {cart.length === 0 ? (
+              <p className="cart-empty-message">
+                السلة فارغة. أضف الوجبات التي تريدها.
+              </p>
+            ) : (
+              cart.map((item) => (
+                <div className="cart-item" key={item.product.id}>
+                  <div>
+                    <strong>{item.product.name}</strong>
+                    <p>
+                      {money(
+                        Number(item.product.price) * item.quantity
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="cart-quantity">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        changeQuantity(item.product.id, -1)
+                      }
+                    >
+                      −
+                    </button>
+
+                    <b>{item.quantity}</b>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        changeQuantity(item.product.id, 1)
+                      }
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+
+            <div className="cart-total">
+              <strong>المجموع</strong>
+              <strong>{money(cartTotal)}</strong>
+            </div>
+
+            <label className="label">
+              اسمك (اختياري)
+            </label>
+
+            <input
+              className="field"
+              value={customerName}
+              onChange={(e) => setCustomerName(e.target.value)}
+              placeholder="مثلاً: أحمد"
+              maxLength={80}
+            />
+
+            <label className="label">
+              ملاحظات الطلب (اختياري)
+            </label>
+
+            <textarea
+              className="field"
+              rows={3}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="أي ملاحظات إضافية للمطعم..."
+              maxLength={500}
+            />
+
+            <button
+              className="restaurant-send-button"
+              disabled={
+                cart.length === 0 ||
+                sending ||
+                sessionState !== "valid"
+              }
+              onClick={sendOrder}
+            >
+              {sending
+                ? "جاري إرسال الطلب..."
+                : "إرسال الطلب إلى المطعم"}
+            </button>
+
+            <p className="cart-note">
+              ستُضاف طلبات بقية الجالسين إلى حساب الطاولة نفسها.
+            </p>
+          </section>
+        </div>
+      )}
 
       {sessionState === "valid" && (
         <div className="waiter-area">
           {waiterMessage && (
-            <div className="waiter-message">{waiterMessage}</div>
+            <div className="waiter-message">
+              {waiterMessage}
+            </div>
           )}
 
           <button
             type="button"
-            className={`waiter-button ${waiterRequested ? "requested" : ""}`}
+            className={`waiter-button ${
+              waiterRequested ? "requested" : ""
+            }`}
             onClick={requestWaiter}
             disabled={waiterSending || waiterRequested}
           >
@@ -548,17 +600,16 @@ export default function HomePage() {
 
       <button
         type="button"
-        className="mobile-cart-bar"
-        onClick={() => {
-          document.getElementById("cart")?.scrollIntoView({
-            behavior: "smooth",
-            block: "start",
-          });
-        }}
+        className="floating-cart-button"
+        onClick={() => setCartOpen(true)}
+        aria-label="فتح سلة الطلبات"
       >
-        {cartCount === 0
-          ? "أضف منتجات بقيمة 3000 د.ع لتبدأ الطلب"
-          : `${cartCount} منتجات — ${money(cartTotal)} — عرض السلة`}
+        <span className="floating-cart-icon">🛒</span>
+        <span>السلة</span>
+
+        {cartCount > 0 && (
+          <b>{cartCount}</b>
+        )}
       </button>
     </div>
   );
