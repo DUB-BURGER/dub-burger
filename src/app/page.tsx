@@ -249,7 +249,11 @@ export default function HomePage() {
           .sort()
           .join(",");
 
-        return item.product.id === product.id && currentKey === addonKey;
+        return (
+  item.product.id === product.id &&
+  currentKey === addonKey &&
+  (item.customerNote || "") === customerNote
+);
       });
 
       if (existing) {
