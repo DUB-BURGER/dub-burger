@@ -664,3 +664,314 @@ a {
     height: 175px;
   }
 }
+
+
+/* =================================
+   DUB BURGER - ADMIN DASHBOARD
+   تنسيقات لوحة الإدارة
+================================= */
+
+body:has(.site-header) {
+  background: #f5f5f5;
+  color: #222;
+}
+
+.site-header {
+  min-height: 76px;
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  background: #fff;
+  border-bottom: 1px solid #e8e8e8;
+  box-shadow: 0 2px 10px #00000008;
+}
+
+.brand {
+  color: #c91525;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: .5px;
+}
+
+.header-link {
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 15px;
+  background: #c91525;
+  color: #fff;
+  font-weight: 800;
+  font-family: inherit;
+  transition: .2s;
+}
+
+.header-link:hover {
+  background: #a80e1c;
+}
+
+.container {
+  width: 100%;
+  max-width: 1450px;
+  margin: 0 auto;
+  padding: 25px;
+}
+
+.admin-shell {
+  display: block;
+  width: 100%;
+}
+
+.section-title {
+  font-size: 25px;
+  font-weight: 900;
+  margin: 10px 0 20px;
+  color: #222;
+}
+
+.sidebar {
+  background: #fff;
+  color: #222;
+  border-radius: 16px;
+  border: 1px solid #eee;
+}
+
+.sidebar a {
+  color: #333;
+}
+
+.sidebar button.header-link {
+  width: 100%;
+  text-align: right;
+  background: #f5f5f5;
+  color: #222;
+}
+
+.sidebar button.header-link:hover {
+  background: #ffe9eb;
+  color: #c91525;
+}
+
+.table-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 18px;
+}
+
+.table-card {
+  background: #fff;
+  border: 1px solid #e8e8e8;
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: 0 3px 12px #00000008;
+  transition: .2s;
+}
+
+.table-card:hover {
+  border-color: #c91525;
+  box-shadow: 0 5px 18px #00000012;
+}
+
+.table-card b {
+  font-size: 17px;
+}
+
+.table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.small-btn {
+  border: 0;
+  border-radius: 9px;
+  padding: 9px 13px;
+  background: #eee;
+  color: #333;
+  font-family: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.small-btn:hover {
+  background: #ddd;
+}
+
+.small-btn.danger {
+  background: #ffe5e5;
+  color: #a00000;
+}
+
+.btn {
+  border: 0;
+  border-radius: 10px;
+  padding: 11px 18px;
+  background: #c91525;
+  color: #fff;
+  font-family: inherit;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: #a80e1c;
+}
+
+.btn-yellow {
+  background: #ffc928;
+  color: #222;
+}
+
+.panel {
+  background: #fff;
+  border: 1px solid #eee;
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 4px 15px #00000008;
+}
+
+.field {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  background: #fff;
+  color: #222;
+  font-family: inherit;
+}
+
+.field:focus {
+  outline: none;
+  border-color: #c91525;
+  box-shadow: 0 0 0 3px #c9152515;
+}
+
+.label {
+  display: block;
+  margin: 14px 0 7px;
+  font-weight: 800;
+  color: #333;
+}
+
+.notice {
+  border-radius: 12px;
+  padding: 13px 16px;
+  margin: 12px 0;
+}
+
+.notice.error {
+  background: #ffe5e5;
+  color: #a00000;
+}
+
+.notice.success {
+  background: #e5f7e9;
+  color: #176b2b;
+}
+
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 18px;
+}
+
+.product-card {
+  background: #fff;
+  border: 1px solid #eee;
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 3px 12px #00000008;
+}
+
+.product-image {
+  width: 100%;
+  height: 175px;
+  object-fit: cover;
+  border-radius: 12px;
+  background: #f5f5f5;
+}
+
+.price {
+  color: #c91525;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.muted {
+  color: #888;
+}
+
+.topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* تحسين لوحة الإدارة على الهاتف */
+
+@media (max-width: 600px) {
+  .site-header {
+    min-height: 65px;
+    padding: 10px 12px;
+    gap: 6px;
+  }
+
+  .brand {
+    font-size: 17px;
+  }
+
+  .header-link {
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+
+  .container {
+    padding: 16px 12px 30px;
+  }
+
+  .section-title {
+    font-size: 21px;
+    margin-bottom: 15px;
+  }
+
+  .table-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .table-card {
+    padding: 12px;
+    min-width: 0;
+  }
+
+  .table-actions {
+    gap: 6px;
+  }
+
+  .small-btn {
+    padding: 8px 9px;
+    font-size: 12px;
+  }
+
+  .product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .product-card {
+    padding: 10px;
+    min-width: 0;
+  }
+
+  .product-image {
+    height: 125px;
+  }
+
+  .panel {
+    padding: 14px;
+  }
+}
+
