@@ -42,8 +42,6 @@ export default function HomePage() {
   const [error, setError] = useState("");
   const [tableNo, setTableNo] = useState("");
   const [tableLabel, setTableLabel] = useState("");
-  const [customerName, setCustomerName] = useState("");
-  const [notes, setNotes] = useState("");
 
   const [sessionState, setSessionState] = useState<
     "none" | "checking" | "valid" | "invalid"
@@ -93,7 +91,6 @@ export default function HomePage() {
             } else {
               setTableLabel(result.table?.label || "");
               setSessionState("valid");
-
             }
           } catch {
             setError("تعذر الاتصال بالخادم للتحقق من الطاولة.");
@@ -250,8 +247,6 @@ export default function HomePage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          customerName: customerName.trim(),
-          notes: notes.trim(),
           items: cart.map((item) => ({
             productId: item.product.id,
             quantity: item.quantity,
@@ -274,8 +269,6 @@ export default function HomePage() {
       });
 
       setCart([]);
-      setCustomerName("");
-      setNotes("");
       setCartOpen(false);
     } catch {
       setError("تعذر الاتصال بالخادم. حاول مرة أخرى.");
@@ -521,31 +514,6 @@ export default function HomePage() {
               <strong>{money(cartTotal)}</strong>
             </div>
 
-            <label className="label">
-              اسمك (اختياري)
-            </label>
-
-            <input
-              className="field"
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              placeholder="مثلاً: أحمد"
-              maxLength={80}
-            />
-
-            <label className="label">
-              ملاحظات الطلب (اختياري)
-            </label>
-
-            <textarea
-              className="field"
-              rows={3}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="أي ملاحظات إضافية للمطعم..."
-              maxLength={500}
-            />
-
             <button
               className="restaurant-send-button"
               disabled={
@@ -559,10 +527,6 @@ export default function HomePage() {
                 ? "جاري إرسال الطلب..."
                 : "إرسال الطلب إلى المطعم"}
             </button>
-
-            <p className="cart-note">
-              ستُضاف طلبات بقية الجالسين إلى حساب الطاولة نفسها.
-            </p>
           </section>
         </div>
       )}
