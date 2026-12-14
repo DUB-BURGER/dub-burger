@@ -1096,3 +1096,38 @@ body:has(.site-header) {
     left: 16px;
   }
 }
+
+/* شريط شعار المطعم */
+.restaurant-header {
+  position: relative;
+  min-height: 78px;
+  background: #000 !important;
+  border-bottom: 3px solid #222;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.restaurant-brand {
+  justify-content: center;
+  margin: auto;
+  font-size: 27px;
+}
+
+.restaurant-logo-dub {
+  color: #ed1717;
+}
+
+.restaurant-logo-burger {
+  color: #ffc928;
+}
+
+.restaurant-menu-icon {
+  position: absolute;
+  left: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #ed1717;
+  border: none;
+  font-size: 27px;
+}
