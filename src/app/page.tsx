@@ -19,7 +19,7 @@ type Product = {
   image_url: string | null;
   size_label: string | null;
   price: number;
-  prep_time_minutes: number;
+  prep_time_minutes: number | null;
 };
 
 type CartItem = {
@@ -50,6 +50,10 @@ export default function HomePage() {
   >("none");
 
   const [sending, setSending] = useState(false);
+  const [waiterSending, setWaiterSending] = useState(false);
+  const [waiterRequested, setWaiterRequested] = useState(false);
+  const [waiterMessage, setWaiterMessage] = useState("");
+
   const [successOrder, setSuccessOrder] = useState<{
     number: number;
     total: number;
@@ -203,6 +207,39 @@ export default function HomePage() {
     0
   );
 
+  async function requestWaiter() {
+    if (sessionState !== "valid" || waiterSending || waiterRequested) {
+      return;
+    }
+
+    setWaiterSending(true);
+    setWaiterMessage("");
+
+    try {
+      const response = await fetch("/api/guest/waiter-call", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        setWaiterMessage(
+          result.error || "تعذر استدعاء النادل. حاول مرة أخرى."
+        );
+        setWaiterSending(false);
+        return;
+      }
+
+      setWaiterRequested(true);
+      setWaiterMessage("تم استدعاء النادل. سيأتي إليك قريباً.");
+    } catch {
+      setWaiterMessage("تعذر الاتصال بالخادم. حاول مرة أخرى.");
+    }
+
+    setWaiterSending(false);
+  }
+
   const sendOrder = async () => {
     if (sessionState !== "valid") {
       setError("يجب مسح رمز QR للطاولة أولاً.");
@@ -292,7 +329,10 @@ export default function HomePage() {
           {money(Number(product.price))}
         </span>
 
-        <small>⏱ {product.prep_time_minutes} دقيقة</small>
+        {product.prep_time_minutes !== null &&
+          product.prep_time_minutes !== undefined && (
+            <small>⏱ {product.prep_time_minutes} دقيقة</small>
+          )}
       </div>
 
       {popularQuantity !== undefined && (
@@ -606,6 +646,79 @@ export default function HomePage() {
           </p>
         </section>
       </main>
+
+      {sessionState === "valid" && (
+        <div
+          style={{
+            position: "fixed",
+            bottom: 18,
+            right: 0,
+            left: 0,
+            zIndex: 999,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 8,
+            pointerEvents: "none",
+          }}
+        >
+          {waiterMessage && (
+            <div
+              style={{
+                background: "#222",
+                color: "#fff",
+                padding: "10px 16px",
+                borderRadius: 12,
+                fontSize: 13,
+                boxShadow: "0 3px 15px rgba(0,0,0,.2)",
+                maxWidth: "90%",
+                textAlign: "center",
+              }}
+            >
+              {waiterMessage}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={requestWaiter}
+            disabled={waiterSending || waiterRequested}
+            aria-label="استدعاء النادل"
+            style={{
+              pointerEvents: "auto",
+              border: "none",
+              borderRadius: 40,
+              padding: "13px 25px",
+              minWidth: 190,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 12,
+              fontSize: 17,
+              fontWeight: "bold",
+              color: "#fff",
+              background: waiterRequested
+                ? "#168443"
+                : "#777",
+              boxShadow: "0 4px 18px rgba(0,0,0,.25)",
+              cursor:
+                waiterSending || waiterRequested
+                  ? "default"
+                  : "pointer",
+              opacity: waiterSending ? 0.8 : 1,
+            }}
+          >
+            <span style={{ fontSize: 27 }}>✋</span>
+            <span>
+              {waiterSending
+                ? "جاري الاستدعاء..."
+                : waiterRequested
+                  ? "تم استدعاء النادل"
+                  : "استدعاء النادل"}
+            </span>
+          </button>
+        </div>
+      )}
     </>
   );
 }
