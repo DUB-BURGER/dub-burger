@@ -937,7 +937,7 @@ async function completeWaiterCall(call: WaiterCall) {
                 إدارة الأقسام
               </button>
 
-              <button
+                            <button
                 className="header-link"
                 onClick={() => {
                   setSection("products");
@@ -946,6 +946,17 @@ async function completeWaiterCall(call: WaiterCall) {
               >
                 إدارة الوجبات
               </button>
+
+              <button
+                className="header-link"
+                onClick={() => {
+                  setMenuOpen(false);
+                  router.push("/admin/addons");
+                }}
+              >
+                إدارة الإضافات
+              </button>
+              
             </aside>
           )}
 
