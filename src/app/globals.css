@@ -975,3 +975,124 @@ body:has(.site-header) {
   }
 }
 
+
+/* نافذة سلة الطلبات السفلية */
+
+.cart-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.cart-bottom-sheet {
+  width: 100%;
+  max-width: 650px;
+  max-height: 85vh;
+  overflow-y: auto;
+  background: #fff;
+  border-radius: 22px 22px 0 0;
+  padding: 12px 20px 35px;
+  animation: cartSlideUp 0.25s ease;
+  direction: rtl;
+}
+
+.cart-sheet-handle {
+  width: 45px;
+  height: 5px;
+  border-radius: 10px;
+  background: #ccc;
+  margin: 0 auto 15px;
+}
+
+.cart-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #eee;
+  padding-bottom: 12px;
+  margin-bottom: 15px;
+}
+
+.cart-sheet-header h2 {
+  margin: 0;
+  font-size: 21px;
+}
+
+.cart-close-button {
+  border: 0;
+  background: #f3f3f3;
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  font-size: 25px;
+  cursor: pointer;
+}
+
+.cart-empty-message {
+  text-align: center;
+  padding: 25px 10px;
+  color: #777;
+}
+
+.floating-cart-button {
+  position: fixed;
+  bottom: 22px;
+  left: 20px;
+  z-index: 1500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-width: 115px;
+  height: 53px;
+  padding: 0 17px;
+  border: 0;
+  border-radius: 35px;
+  background: #c91525;
+  color: white;
+  font-size: 17px;
+  font-weight: 900;
+  box-shadow: 0 4px 15px #0004;
+  cursor: pointer;
+}
+
+.floating-cart-icon {
+  font-size: 21px;
+}
+
+.floating-cart-button b {
+  background: #ffc928;
+  color: #222;
+  min-width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+}
+
+@keyframes cartSlideUp {
+  from {
+    transform: translateY(100%);
+  }
+
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .cart-bottom-sheet {
+    max-height: 85vh;
+    padding-bottom: 30px;
+  }
+
+  .floating-cart-button {
+    bottom: 18px;
+    left: 16px;
+  }
+}
