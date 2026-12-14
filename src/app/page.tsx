@@ -218,6 +218,7 @@ export default function HomePage() {
     setSelectedProduct(null);
     setSelectedAddonIds([]);
     setDetailQuantity(1);
+    setDetailNote("");
   }
 
   function toggleAddon(addonId: string) {
