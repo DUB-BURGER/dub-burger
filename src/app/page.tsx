@@ -401,6 +401,7 @@ export default function HomePage() {
             productId: item.product.id,
             quantity: item.quantity,
             addonIds: item.addons.map((addon) => addon.id),
+            customerNote: item.customerNote,
           })),
         }),
       });
