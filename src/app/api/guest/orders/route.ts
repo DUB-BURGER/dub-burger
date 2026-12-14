@@ -107,6 +107,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
+   if (
+  item.customerNote !== undefined &&
+  item.customerNote !== null &&
+  (typeof item.customerNote !== "string" ||
+    item.customerNote.length > 500)
+) {
+  return NextResponse.json(
+    { error: "الملاحظة غير صالحة أو طويلة جداً." },
+    { status: 400 }
+  );
+   }
+    
     const ids = (item.addonIds || []) as string[];
 
     if (new Set(ids).size !== ids.length) {
