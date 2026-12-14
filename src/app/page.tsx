@@ -38,6 +38,7 @@ type CartItem = {
   product: Product;
   quantity: number;
   addons: Addon[];
+  customerNote: string;
 };
 
 type PopularItem = {
@@ -58,6 +59,7 @@ export default function HomePage() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
   const [detailQuantity, setDetailQuantity] = useState(1);
+  const [detailNote, setDetailNote] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -208,6 +210,7 @@ export default function HomePage() {
     setSelectedProduct(product);
     setSelectedAddonIds([]);
     setDetailQuantity(1);
+    setDetailNote("");
     setError("");
   }
 
