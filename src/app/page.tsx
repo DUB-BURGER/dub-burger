@@ -266,6 +266,7 @@ export default function HomePage() {
           product,
           quantity,
           addons: selectedAddons,
+          customerNote,
         },
       ];
     });
