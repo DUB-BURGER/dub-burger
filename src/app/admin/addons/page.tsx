@@ -17,6 +17,7 @@ type Addon = {
   price: number;
   is_active: boolean;
   sort_order: number;
+  image_url: string | null;
 };
 
 type ProductAddon = {
@@ -59,6 +60,10 @@ export default function AddonsAdminPage() {
 
   const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
   const [search, setSearch] = useState("");
+
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [removeImage, setRemoveImage] = useState(false);
 
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -113,7 +118,7 @@ export default function AddonsAdminPage() {
 
         supabase
           .from("addons")
-          .select("id,name,price,is_active,sort_order")
+          .select("id,name,price,is_active,sort_order,image_url")
           .order("sort_order")
           .order("name"),
 
@@ -135,7 +140,10 @@ export default function AddonsAdminPage() {
     }
 
     if (assignmentResult.error) {
-      fail("تعذر تحميل ربط الإضافات بالوجبات: " + assignmentResult.error.message);
+      fail(
+        "تعذر تحميل ربط الإضافات بالوجبات: " +
+          assignmentResult.error.message
+      );
     } else {
       setAssignments((assignmentResult.data || []) as ProductAddon[]);
     }
@@ -152,6 +160,9 @@ export default function AddonsAdminPage() {
     setPrice("");
     setEditingId(null);
     setSelectedProducts([]);
+    setSelectedFile(null);
+    setImagePreview(null);
+    setRemoveImage(false);
   }
 
   function editAddon(addon: Addon) {
@@ -165,10 +176,81 @@ export default function AddonsAdminPage() {
         .map((item) => item.product_id)
     );
 
+    setSelectedFile(null);
+    setImagePreview(addon.image_url || null);
+    setRemoveImage(false);
+
     setMessage("");
     setError("");
 
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+
+    if (!file) return;
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    if (!allowedTypes.includes(file.type)) {
+      fail("اختر صورة بصيغة JPG أو PNG أو WEBP.");
+      e.target.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      fail("حجم الصورة يجب ألا يتجاوز 5 ميغابايت.");
+      e.target.value = "";
+      return;
+    }
+
+    setSelectedFile(file);
+    setImagePreview(URL.createObjectURL(file));
+    setRemoveImage(false);
+    setError("");
+    setMessage("");
+  }
+
+  function handleRemoveImage() {
+    setSelectedFile(null);
+    setImagePreview(null);
+    setRemoveImage(true);
+
+    const fileInput = document.getElementById(
+      "addon-image"
+    ) as HTMLInputElement | null;
+
+    if (fileInput) fileInput.value = "";
+  }
+
+  async function uploadAddonImage(file: File): Promise<string> {
+    const extension =
+      file.type === "image/png"
+        ? "png"
+        : file.type === "image/webp"
+          ? "webp"
+          : "jpg";
+
+    const path = `addons/${crypto.randomUUID()}.${extension}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from("menu-images")
+      .upload(path, file, {
+        cacheControl: "3600",
+        upsert: false,
+        contentType: file.type,
+      });
+
+    if (uploadError) {
+      throw new Error("تعذر رفع الصورة: " + uploadError.message);
+    }
+
+    const { data } = supabase.storage
+      .from("menu-images")
+      .getPublicUrl(path);
+
+    return data.publicUrl;
   }
 
   function toggleProduct(productId: string) {
@@ -210,87 +292,106 @@ export default function AddonsAdminPage() {
     setError("");
     setMessage("");
 
-    let addonId = editingId;
+    try {
+      let imageUrl: string | null = null;
 
-    if (editingId) {
-      const { error: updateError } = await supabase
-        .from("addons")
-        .update({
-          name: cleanName,
-          price: numericPrice,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", editingId);
-
-      if (updateError) {
-        fail("تعذر تعديل الإضافة: " + updateError.message);
-        setBusy(false);
-        return;
-      }
-    } else {
-      const { data, error: insertError } = await supabase
-        .from("addons")
-        .insert({
-          name: cleanName,
-          price: numericPrice,
-          is_active: true,
-          sort_order: addons.length,
-        })
-        .select("id")
-        .single();
-
-      if (insertError || !data) {
-        fail("تعذرت إضافة الإضافة: " + (insertError?.message || ""));
-        setBusy(false);
-        return;
+      if (selectedFile) {
+        imageUrl = await uploadAddonImage(selectedFile);
+      } else if (editingId && !removeImage) {
+        imageUrl =
+          addons.find((addon) => addon.id === editingId)?.image_url || null;
       }
 
-      addonId = data.id;
-    }
+      let addonId = editingId;
 
-    if (!addonId) {
-      fail("تعذر تحديد الإضافة.");
-      setBusy(false);
-      return;
-    }
+      if (editingId) {
+        const { error: updateError } = await supabase
+          .from("addons")
+          .update({
+            name: cleanName,
+            price: numericPrice,
+            image_url: imageUrl,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", editingId);
 
-    const { error: deleteError } = await supabase
-      .from("product_addons")
-      .delete()
-      .eq("addon_id", addonId);
+        if (updateError) {
+          throw new Error(
+            "تعذر تعديل الإضافة: " + updateError.message
+          );
+        }
+      } else {
+        const { data, error: insertError } = await supabase
+          .from("addons")
+          .insert({
+            name: cleanName,
+            price: numericPrice,
+            image_url: imageUrl,
+            is_active: true,
+            sort_order: addons.length,
+          })
+          .select("id")
+          .single();
 
-    if (deleteError) {
-      fail("تم حفظ الإضافة، لكن تعذر تحديث الوجبات: " + deleteError.message);
-      setBusy(false);
+        if (insertError || !data) {
+          throw new Error(
+            "تعذرت إضافة الإضافة: " +
+              (insertError?.message || "")
+          );
+        }
+
+        addonId = data.id;
+      }
+
+      if (!addonId) {
+        throw new Error("تعذر تحديد الإضافة.");
+      }
+
+      const { error: deleteError } = await supabase
+        .from("product_addons")
+        .delete()
+        .eq("addon_id", addonId);
+
+      if (deleteError) {
+        throw new Error(
+          "تم حفظ الإضافة، لكن تعذر تحديث الوجبات: " +
+            deleteError.message
+        );
+      }
+
+      const rows = selectedProducts.map((productId) => ({
+        product_id: productId,
+        addon_id: addonId,
+      }));
+
+      const { error: linkError } = await supabase
+        .from("product_addons")
+        .insert(rows);
+
+      if (linkError) {
+        throw new Error(
+          "تم حفظ الإضافة، لكن تعذر ربطها بالوجبات: " +
+            linkError.message
+        );
+      }
+
+      success(
+        editingId
+          ? "تم تعديل الإضافة وتحديث الوجبات المرتبطة بها."
+          : "تمت إضافة الإضافة وربطها بالوجبات."
+      );
+
+      resetForm();
       await loadData();
-      return;
-    }
-
-    const rows = selectedProducts.map((productId) => ({
-      product_id: productId,
-      addon_id: addonId,
-    }));
-
-    const { error: linkError } = await supabase
-      .from("product_addons")
-      .insert(rows);
-
-    if (linkError) {
-      fail("تم حفظ الإضافة، لكن تعذر ربطها بالوجبات: " + linkError.message);
+    } catch (err) {
+      fail(
+        err instanceof Error
+          ? err.message
+          : "حدث خطأ غير متوقع أثناء الحفظ."
+      );
+    } finally {
       setBusy(false);
-      await loadData();
-      return;
     }
-
-    success(
-      editingId
-        ? "تم تعديل الإضافة وتحديث الوجبات المرتبطة بها."
-        : "تمت إضافة الإضافة وربطها بالوجبات."
-    );
-
-    resetForm();
-    await loadData();
-    setBusy(false);
   }
 
   async function toggleActive(addon: Addon) {
@@ -323,11 +424,7 @@ export default function AddonsAdminPage() {
   async function deleteAddon(addon: Addon) {
     if (busy) return;
 
-    if (
-      !confirm(
-        `هل تريد حذف إضافة "${addon.name}" نهائياً؟`
-      )
-    ) {
+    if (!confirm(`هل تريد حذف إضافة "${addon.name}" نهائياً؟`)) {
       return;
     }
 
@@ -483,6 +580,66 @@ export default function AddonsAdminPage() {
               placeholder="مثلاً: 500"
               required
             />
+
+            <div style={{ marginTop: 20 }}>
+              <label
+                htmlFor="addon-image"
+                style={{
+                  display: "block",
+                  fontWeight: 800,
+                  marginBottom: 9,
+                }}
+              >
+                صورة الإضافة (اختياري)
+              </label>
+
+              {imagePreview && (
+                <div style={{ marginBottom: 12 }}>
+                  <img
+                    src={imagePreview}
+                    alt="معاينة صورة الإضافة"
+                    style={{
+                      width: 150,
+                      height: 120,
+                      objectFit: "cover",
+                      borderRadius: 12,
+                      border: "1px solid #ddd",
+                      display: "block",
+                    }}
+                  />
+                </div>
+              )}
+
+              <input
+                id="addon-image"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleImageChange}
+                style={{
+                  ...inputStyle,
+                  padding: 9,
+                }}
+              />
+
+              <p style={{ color: "#888", fontSize: 12, marginTop: 7 }}>
+                JPG أو PNG أو WEBP، بحد أقصى 5 ميغابايت.
+              </p>
+
+              {imagePreview && (
+                <button
+                  type="button"
+                  onClick={handleRemoveImage}
+                  style={{
+                    ...buttonStyle,
+                    background: "#ffe5e5",
+                    color: "#a00000",
+                    marginTop: 5,
+                  }}
+                >
+                  حذف الصورة
+                </button>
+              )}
+            </div>
 
             <div style={{ marginTop: 22 }}>
               <h3 style={{ fontSize: 17, marginBottom: 5 }}>
@@ -646,23 +803,61 @@ export default function AddonsAdminPage() {
                         flexWrap: "wrap",
                       }}
                     >
-                      <div>
-                        <h3 style={{ margin: "0 0 5px", fontSize: 18 }}>
-                          {addon.name}
-                        </h3>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 13,
+                        }}
+                      >
+                        {addon.image_url ? (
+                          <img
+                            src={addon.image_url}
+                            alt={addon.name}
+                            style={{
+                              width: 85,
+                              height: 85,
+                              objectFit: "cover",
+                              borderRadius: 12,
+                              border: "1px solid #eee",
+                            }}
+                          />
+                        ) : (
+                          <div
+                            style={{
+                              width: 85,
+                              height: 85,
+                              borderRadius: 12,
+                              background: "#f3f3f3",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              color: "#999",
+                              fontSize: 12,
+                            }}
+                          >
+                            بدون صورة
+                          </div>
+                        )}
 
-                        <strong style={{ color: "#c91525" }}>
-                          {money(Number(addon.price))}
-                        </strong>
+                        <div>
+                          <h3 style={{ margin: "0 0 5px", fontSize: 18 }}>
+                            {addon.name}
+                          </h3>
 
-                        <div
-                          style={{
-                            marginTop: 8,
-                            fontSize: 13,
-                            color: "#777",
-                          }}
-                        >
-                          {addon.is_active ? "مفعّلة" : "متوقفة"}
+                          <strong style={{ color: "#c91525" }}>
+                            {money(Number(addon.price))}
+                          </strong>
+
+                          <div
+                            style={{
+                              marginTop: 8,
+                              fontSize: 13,
+                              color: "#777",
+                            }}
+                          >
+                            {addon.is_active ? "مفعّلة" : "متوقفة"}
+                          </div>
                         </div>
                       </div>
 
