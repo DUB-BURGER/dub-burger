@@ -27,9 +27,15 @@ type CartItem = {
   quantity: number;
 };
 
+type PopularItem = {
+  product_id: string;
+  quantity: number;
+};
+
 export default function HomePage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [popularItems, setPopularItems] = useState<PopularItem[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
 
   const [loading, setLoading] = useState(true);
@@ -120,11 +126,34 @@ export default function HomePage() {
       } else {
         setCategories(cats.data || []);
         setProducts(items.data || []);
+
+        try {
+          const popularResponse = await fetch("/api/menu/popular", {
+            cache: "no-store",
+          });
+
+          if (popularResponse.ok) {
+            const popularResult = await popularResponse.json();
+            setPopularItems(popularResult.items || []);
+          }
+        } catch {
+          // تبقى القائمة العادية متاحة إذا تعذر تحميل الأكثر طلباً
+        }
       }
 
       setLoading(false);
     })();
   }, []);
+
+  const popularProducts = popularItems
+    .map((item) => ({
+      product: products.find((product) => product.id === item.product_id),
+      quantity: item.quantity,
+    }))
+    .filter(
+      (item): item is { product: Product; quantity: number } =>
+        Boolean(item.product)
+    );
 
   const addToCart = (product: Product) => {
     setSuccessOrder(null);
@@ -224,6 +253,72 @@ export default function HomePage() {
     setSending(false);
   };
 
+  const renderProductCard = (
+    product: Product,
+    popularQuantity?: number
+  ) => (
+    <article className="product-card" key={product.id}>
+      {product.image_url ? (
+        <img
+          className="product-image"
+          src={product.image_url}
+          alt={product.name}
+        />
+      ) : (
+        <div
+          className="product-image"
+          style={{
+            display: "grid",
+            placeItems: "center",
+            fontSize: 48,
+          }}
+        >
+          🍔
+        </div>
+      )}
+
+      <h3>{product.name}</h3>
+
+      {product.description && (
+        <p className="muted">{product.description}</p>
+      )}
+
+      {product.size_label && (
+        <small>{product.size_label}</small>
+      )}
+
+      <div className="topline">
+        <span className="price">
+          {money(Number(product.price))}
+        </span>
+
+        <small>⏱ {product.prep_time_minutes} دقيقة</small>
+      </div>
+
+      {popularQuantity !== undefined && (
+        <p
+          style={{
+            color: "#b77900",
+            fontWeight: "bold",
+            fontSize: 13,
+            margin: "10px 0 0",
+          }}
+        >
+          🔥 الأكثر طلباً — {popularQuantity} طلب
+        </p>
+      )}
+
+      <button
+        className="btn"
+        style={{ width: "100%", marginTop: 14 }}
+        disabled={sessionState !== "valid"}
+        onClick={() => addToCart(product)}
+      >
+        + أضف إلى السلة
+      </button>
+    </article>
+  );
+
   return (
     <>
       <header className="site-header">
@@ -237,7 +332,9 @@ export default function HomePage() {
         <section className="hero">
           <div>
             <h1>طعم يستاهل التجربة 🍔</h1>
-            <div>أهلاً بك في دوب بركر، اختر وجبتك من قائمتنا.</div>
+            <div>
+              أهلاً بك في دوب بركر، اختر وجبتك من قائمتنا.
+            </div>
 
             {tableNo && (
               <p>
@@ -279,6 +376,10 @@ export default function HomePage() {
         <h2 className="section-title">الأقسام</h2>
 
         <div className="category-row">
+          <a className="category-pill" href="#cat-popular">
+            ⭐ الأكثر طلباً
+          </a>
+
           {categories.map((category) => (
             <a
               className="category-pill"
@@ -302,7 +403,9 @@ export default function HomePage() {
 
         {successOrder && (
           <div className="notice success">
-            <h3 style={{ marginTop: 0 }}>تم إرسال طلبك بنجاح! 🎉</h3>
+            <h3 style={{ marginTop: 0 }}>
+              تم إرسال طلبك بنجاح! 🎉
+            </h3>
             <p>
               رقم الطلب: <b>#{successOrder.number}</b>
             </p>
@@ -319,75 +422,61 @@ export default function HomePage() {
         {loading ? (
           <p>جاري تحميل القائمة...</p>
         ) : (
-          categories.map((category) => {
-            const list = products.filter(
-              (product) => product.category_id === category.id
-            );
+          <>
+            <section id="cat-popular">
+              <h2 className="section-title">
+                ⭐ الأكثر طلباً
+              </h2>
 
-            return (
-              <section id={`cat-${category.id}`} key={category.id}>
-                <h2 className="section-title">{category.name}</h2>
-
+              {popularProducts.length > 0 ? (
                 <div className="product-grid">
-                  {list.map((product) => (
-                    <article className="product-card" key={product.id}>
-                      {product.image_url ? (
-                        <img
-                          className="product-image"
-                          src={product.image_url}
-                          alt={product.name}
-                        />
-                      ) : (
-                        <div
-                          className="product-image"
-                          style={{
-                            display: "grid",
-                            placeItems: "center",
-                            fontSize: 48,
-                          }}
-                        >
-                          🍔
-                        </div>
-                      )}
-
-                      <h3>{product.name}</h3>
-
-                      {product.description && (
-                        <p className="muted">{product.description}</p>
-                      )}
-
-                      {product.size_label && (
-                        <small>{product.size_label}</small>
-                      )}
-
-                      <div className="topline">
-                        <span className="price">
-                          {money(Number(product.price))}
-                        </span>
-
-                        <small>⏱ {product.prep_time_minutes} دقيقة</small>
-                      </div>
-
-                      <button
-                        className="btn"
-                        style={{ width: "100%", marginTop: 14 }}
-                        disabled={sessionState !== "valid"}
-                        onClick={() => addToCart(product)}
-                      >
-                        + أضف إلى السلة
-                      </button>
-                    </article>
-                  ))}
+                  {popularProducts.map((item) =>
+                    renderProductCard(
+                      item.product,
+                      item.quantity
+                    )
+                  )}
                 </div>
-              </section>
-            );
-          })
+              ) : (
+                <div className="notice">
+                  ستظهر هنا الوجبات الأكثر طلباً تلقائياً بعد
+                  استقبال الطلبات.
+                </div>
+              )}
+            </section>
+
+            {categories.map((category) => {
+              const list = products.filter(
+                (product) => product.category_id === category.id
+              );
+
+              return (
+                <section
+                  id={`cat-${category.id}`}
+                  key={category.id}
+                >
+                  <h2 className="section-title">
+                    {category.name}
+                  </h2>
+
+                  <div className="product-grid">
+                    {list.map((product) =>
+                      renderProductCard(product)
+                    )}
+                  </div>
+                </section>
+              );
+            })}
+          </>
         )}
 
         <section
           id="cart"
           className="panel"
-          style={{ marginTop: 35, border: "2px solid #ffc928" }}
+          style={{
+            marginTop: 35,
+            border: "2px solid #ffc928",
+          }}
         >
           <div className="topline">
             <h2 style={{ margin: 0 }}>🛒 سلة طلباتي</h2>
@@ -395,7 +484,9 @@ export default function HomePage() {
           </div>
 
           {cart.length === 0 ? (
-            <p className="muted">السلة فارغة. أضف الوجبات التي تريدها.</p>
+            <p className="muted">
+              السلة فارغة. أضف الوجبات التي تريدها.
+            </p>
           ) : (
             <div style={{ marginTop: 15 }}>
               {cart.map((item) => (
@@ -415,7 +506,10 @@ export default function HomePage() {
                     </b>
                   </div>
 
-                  <div className="topline" style={{ marginTop: 10 }}>
+                  <div
+                    className="topline"
+                    style={{ marginTop: 10 }}
+                  >
                     <div style={{ display: "flex", gap: 8 }}>
                       <button
                         className="small-btn"
@@ -442,7 +536,9 @@ export default function HomePage() {
 
                     <button
                       className="small-btn danger"
-                      onClick={() => removeFromCart(item.product.id)}
+                      onClick={() =>
+                        removeFromCart(item.product.id)
+                      }
                     >
                       حذف
                     </button>
@@ -450,9 +546,14 @@ export default function HomePage() {
                 </div>
               ))}
 
-              <div className="topline" style={{ marginTop: 18 }}>
+              <div
+                className="topline"
+                style={{ marginTop: 18 }}
+              >
                 <b>إجمالي السلة</b>
-                <strong className="price">{money(cartTotal)}</strong>
+                <strong className="price">
+                  {money(cartTotal)}
+                </strong>
               </div>
             </div>
           )}
@@ -461,12 +562,16 @@ export default function HomePage() {
           <input
             className="field"
             value={customerName}
-            onChange={(event) => setCustomerName(event.target.value)}
+            onChange={(event) =>
+              setCustomerName(event.target.value)
+            }
             placeholder="مثلاً: أحمد"
             maxLength={80}
           />
 
-          <label className="label">ملاحظات الطلب (اختياري)</label>
+          <label className="label">
+            ملاحظات الطلب (اختياري)
+          </label>
           <textarea
             className="field"
             rows={3}
@@ -490,7 +595,9 @@ export default function HomePage() {
             }
             onClick={sendOrder}
           >
-            {sending ? "جاري إرسال الطلب..." : "إرسال الطلب إلى المطعم"}
+            {sending
+              ? "جاري إرسال الطلب..."
+              : "إرسال الطلب إلى المطعم"}
           </button>
 
           <p className="muted" style={{ fontSize: 12 }}>
