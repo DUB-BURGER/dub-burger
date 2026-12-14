@@ -137,6 +137,67 @@ export default function AdminPage() {
     setError("");
   }
 
+async function markOrderPaid(order: AdminOrder) {
+  if (!confirm(`هل استلمت مبلغ الطلب رقم ${order.order_number}؟`)) {
+    return;
+  }
+
+  setBusy(true);
+
+  const { error } = await supabase
+    .from("orders")
+    .update({ payment_status: "paid" })
+    .eq("id", order.id)
+    .eq("payment_status", "unpaid");
+
+  if (error) {
+    notifyError("تعذر تأكيد الدفع: " + error.message);
+  } else {
+    notifySuccess(`تم تأكيد دفع الطلب رقم ${order.order_number}.`);
+    await loadTableActivity(tables.map((table) => table.id));
+  }
+
+  setBusy(false);
+}
+
+async function completeWaiterCall(call: WaiterCall) {
+  if (!confirm("هل تم تلبية طلب النادل؟")) {
+    return;
+  }
+
+  setBusy(true);
+
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user) {
+    notifyError("تعذر التحقق من حساب الموظف.");
+    setBusy(false);
+    return;
+  }
+
+  const { error } = await supabase
+    .from("waiter_calls")
+    .update({
+      status: "completed",
+      handled_by: user.id,
+      handled_at: new Date().toISOString(),
+    })
+    .eq("id", call.id)
+    .eq("status", "pending");
+
+  if (error) {
+    notifyError("تعذر إنهاء استدعاء النادل: " + error.message);
+  } else {
+    notifySuccess("تم إنهاء استدعاء النادل.");
+    await loadTableActivity(tables.map((table) => table.id));
+  }
+
+  setBusy(false);
+}
+  
   async function loadTableActivity(tableIds: string[]) {
     if (!tableIds.length) {
       setTableActivity({});
@@ -147,6 +208,8 @@ export default function AdminPage() {
       .from("orders")
       .select("id,order_number,dining_table_id,customer_name,status,payment_status,subtotal,total,notes,created_at")
       .in("dining_table_id", tableIds)
+      .in("payment_status", ["unpaid", "partially_paid"])
+      .neq("status", "cancelled")
       .order("created_at", { ascending: false });
 
     if (ordersError) {
@@ -1171,12 +1234,19 @@ export default function AdminPage() {
                                     )}
 
                                     <p style={{ marginTop: 10 }}>
-                                      الدفع: {order.payment_status} — الإجمالي:{" "}
-                                      {Number(order.total).toLocaleString(
-                                        "ar-IQ"
-                                      )}{" "}
-                                      د.ع
-                                    </p>
+  الدفع: غير مدفوع — الإجمالي:{" "}
+  {Number(order.total).toLocaleString("ar-IQ")} د.ع
+</p>
+
+<button
+  type="button"
+  className="btn"
+  disabled={busy}
+  onClick={() => void markOrderPaid(order)}
+  style={{ marginTop: 10 }}
+>
+  تم استلام المبلغ وتأكيد الدفع
+</button>
                                   </div>
                                 ))
                               )}
