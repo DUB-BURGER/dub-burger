@@ -214,7 +214,7 @@ async function printKitchenReceipt(order: AdminOrder) {
     <body>
       <h2>DUB BURGER</h2>
       <h2>نسخة للمطبخ</h2>
-      <p>الطلب رقم: ${escapeHtml(order.order_number)}</p>
+      <p>الطلب رقم: ${Number(order.order_number).toLocaleString("en-US")}</p>
       <p>${escapeHtml(tableName)}</p>
       <p>${escapeHtml(new Date(order.created_at).toLocaleString("ar-IQ"))}</p>
       <hr>
