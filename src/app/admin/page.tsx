@@ -402,6 +402,7 @@ async function markOrderPaid(order: AdminOrder) {
     notifyError("تعذر تأكيد الدفع: " + error.message);
   } else {
     notifySuccess(`تم تأكيد دفع الطلب رقم ${order.order_number}.`);
+    await printCustomerReceipt(order);
     await loadTableActivity(tables.map((table) => table.id));
   }
 
