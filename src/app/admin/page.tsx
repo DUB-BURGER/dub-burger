@@ -291,7 +291,7 @@ async function printCustomerReceipt(order: AdminOrder) {
         ${item.size_label ? `<div>الحجم: ${escapeHtml(item.size_label)}</div>` : ""}
         ${addonsHtml}
         <div class="price">
-          ${Number(item.line_total).toLocaleString("ar-IQ")} د.ع
+          ${Number(item.line_total).toLocaleString("en-US")} د.ع
         </div>
       </div>
     `;
