@@ -1408,6 +1408,17 @@ async function completeWaiterCall(call: WaiterCall) {
 <button
   type="button"
   className="btn"
+  disabled={printingOrderId === order.id}
+  onClick={() => void printKitchenReceipt(order)}
+  style={{ marginTop: 10, marginLeft: 8 }}
+>
+  {printingOrderId === order.id
+    ? "جارٍ إرسال الوصل..."
+    : "إرسال نسخة إلى الشيف"}
+</button>                                    
+<button
+  type="button"
+  className="btn"
   disabled={busy}
   onClick={() => void markOrderPaid(order)}
   style={{ marginTop: 10 }}
