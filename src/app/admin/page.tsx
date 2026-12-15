@@ -149,6 +149,124 @@ export default function AdminPage() {
     setError("");
   }
 
+
+async function printKitchenReceipt(order: AdminOrder) {
+  setPrintingOrderId(order.id);
+
+  const table = tables.find(
+    (item) => item.id === order.dining_table_id
+  );
+
+  const tableName =
+    table?.label || `طاولة ${table?.table_number ?? ""}`;
+
+  const itemsHtml = order.items.map((item) => {
+    const addons = Array.isArray(item.customizations)
+      ? item.customizations
+      : [];
+
+    const addonsHtml = addons.map((addon) => {
+      const data = addon as Record<string, unknown>;
+      return `<div>+ ${escapeHtml(data.name)}</div>`;
+    }).join("");
+
+    return `
+      <div class="item">
+        <strong>${escapeHtml(item.product_name)}</strong>
+        <div>الكمية: ${item.quantity}</div>
+        ${item.size_label ? `<div>الحجم: ${escapeHtml(item.size_label)}</div>` : ""}
+        ${addonsHtml}
+        ${item.customer_note ? `<div class="note">ملاحظة: ${escapeHtml(item.customer_note)}</div>` : ""}
+      </div>
+    `;
+  }).join("");
+
+  const html = `
+    <!DOCTYPE html>
+    <html lang="ar" dir="rtl">
+    <head>
+      <meta charset="UTF-8">
+      <title>وصل المطبخ</title>
+      <style>
+        @page { size: 80mm auto; margin: 4mm; }
+        body {
+          width: 72mm;
+          margin: 0 auto;
+          font-family: Arial, sans-serif;
+          color: #000;
+          font-size: 15px;
+          direction: rtl;
+        }
+        h2, p { text-align: center; }
+        .item {
+          border-bottom: 1px dashed #000;
+          padding: 10px 0;
+          line-height: 1.8;
+        }
+        .note { font-weight: bold; }
+        .total {
+          text-align: center;
+          font-weight: bold;
+          margin-top: 12px;
+        }
+      </style>
+    </head>
+    <body>
+      <h2>DUB BURGER</h2>
+      <h2>نسخة للمطبخ</h2>
+      <p>الطلب رقم: ${escapeHtml(order.order_number)}</p>
+      <p>${escapeHtml(tableName)}</p>
+      <p>${escapeHtml(new Date(order.created_at).toLocaleString("ar-IQ"))}</p>
+      <hr>
+      ${itemsHtml}
+      <div class="total">
+        إجمالي الطلب: ${Number(order.total).toLocaleString("ar-IQ")} د.ع
+      </div>
+      <p>شكراً لكم</p>
+    </body>
+    </html>
+  `;
+
+  try {
+    const cashier = (
+      window as Window & {
+        cashierPrinter?: {
+          print: (html: string) => Promise<{ success: boolean }>;
+        };
+      }
+    ).cashierPrinter;
+
+    if (cashier) {
+      await cashier.print(html);
+      notifySuccess("تم إرسال نسخة الوصل إلى الطابعة.");
+    } else {
+      const printWindow = window.open(
+        "",
+        "_blank",
+        "width=420,height=700"
+      );
+
+      if (!printWindow) {
+        throw new Error("يرجى السماح بالنوافذ المنبثقة للطباعة.");
+      }
+
+      printWindow.document.write(html);
+      printWindow.document.close();
+      printWindow.focus();
+      printWindow.print();
+
+      notifySuccess("تم فتح نافذة الطباعة.");
+    }
+  } catch (err) {
+    notifyError(
+      err instanceof Error ? err.message : "تعذرت طباعة الوصل."
+    );
+  } finally {
+    setPrintingOrderId(null);
+  }
+}
+
+  
 async function markOrderPaid(order: AdminOrder) {
   if (!confirm(`هل استلمت مبلغ الطلب رقم ${order.order_number}؟`)) {
     return;
