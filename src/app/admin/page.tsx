@@ -219,9 +219,6 @@ async function printKitchenReceipt(order: AdminOrder) {
       <p>${escapeHtml(new Date(order.created_at).toLocaleString("ar-IQ"))}</p>
       <hr>
       ${itemsHtml}
-      <div class="total">
-        إجمالي الطلب: ${Number(order.total).toLocaleString("ar-IQ")} د.ع
-      </div>
       <p>شكراً لكم</p>
     </body>
     </html>
