@@ -44,6 +44,7 @@ type OrderItem = {
   size_label: string | null;
   customer_note: string | null;
   customizations: unknown;
+  line_total: number;
 };
 
 type AdminOrder = {
