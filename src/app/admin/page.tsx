@@ -43,7 +43,7 @@ type OrderItem = {
   quantity: number;
   size_label: string | null;
   customer_note: string | null;
-  line_total: number;
+  customizations: unknown;
 };
 
 type AdminOrder = {
