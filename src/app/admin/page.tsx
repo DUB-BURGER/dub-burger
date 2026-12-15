@@ -337,7 +337,7 @@ async function printCustomerReceipt(order: AdminOrder) {
       <hr>
       ${itemsHtml}
       <div class="total">
-        الإجمالي: ${Number(order.total).toLocaleString("en-US")
+        الإجمالي: ${Number(order.total).toLocaleString("en-US")} د.ع
       </div>
       <p class="center">حالة الدفع: مدفوع</p>
       <p class="center">شكراً لزيارتكم DUB BURGER</p>
