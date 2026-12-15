@@ -331,7 +331,7 @@ async function printCustomerReceipt(order: AdminOrder) {
     <body>
       <h2>DUB BURGER</h2>
       <h2>وصل استلام</h2>
-      <p class="center">رقم الطلب: ${escapeHtml(order.order_number)}</p>
+      <p class="center">رقم الطلب: ${Number(order.order_number).toLocaleString("en-US")}</p>
       <p class="center">${escapeHtml(tableName)}</p>
       <p class="center">${escapeHtml(new Date(order.created_at).toLocaleString("ar-IQ"))}</p>
       <hr>
