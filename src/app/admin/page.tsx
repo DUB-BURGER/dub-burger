@@ -225,7 +225,7 @@ async function completeWaiterCall(call: WaiterCall) {
     if (orderIds.length) {
       const { data: itemRows, error: itemsError } = await supabase
         .from("order_items")
-        .select("id,order_id,product_name,unit_price,quantity,size_label,customer_note,line_total")
+        .select("id,order_id,product_name,unit_price,quantity,size_label,customer_note,customizations,line_total")
         .in("order_id", orderIds);
 
       if (itemsError) {
