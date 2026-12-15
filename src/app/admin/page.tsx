@@ -216,7 +216,7 @@ async function printKitchenReceipt(order: AdminOrder) {
       <h2>نسخة للمطبخ</h2>
       <p>الطلب رقم: ${Number(order.order_number).toLocaleString("en-US")}</p>
       <p>${escapeHtml(tableName)}</p>
-      <p>${escapeHtml(new Date(order.created_at).toLocaleString("ar-IQ-u-nu-latn")
+      <p>${escapeHtml(new Date(order.created_at).toLocaleString("ar-IQ-u-nu-latn"))}</p>
       <hr>
       ${itemsHtml}
       <p>شكراً لكم</p>
@@ -333,7 +333,7 @@ async function printCustomerReceipt(order: AdminOrder) {
       <h2>وصل استلام</h2>
       <p class="center">رقم الطلب: ${Number(order.order_number).toLocaleString("en-US")}</p>
       <p class="center">${escapeHtml(tableName)}</p>
-      <p class="center">${escapeHtml(new Date(order.created_at).toLocaleString("ar-IQ-u-nu-latn")
+      <p class="center">${escapeHtml(new Date(order.created_at).toLocaleString("ar-IQ-u-nu-latn")</p>
       <hr>
       ${itemsHtml}
       <div class="total">
