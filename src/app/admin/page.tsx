@@ -105,6 +105,7 @@ export default function AdminPage() {
 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [printingOrderId, setPrintingOrderId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [profileName, setProfileName] = useState("الإدارة");
